@@ -47,10 +47,10 @@ let project = Project(
                 "UILaunchScreen": [:]
             ]),
             sources: [
-                "Sources/**"
+                "Time/Sources/**"
             ],
             resources: [
-                "Resources/**"
+                "Time/Resources/**"
             ]
         ),
         .target(
@@ -62,7 +62,7 @@ let project = Project(
             product: .unitTests,
             bundleId: "software.naked.time.tests",
             sources: [
-                "Tests/**"
+                "TimeTests/Sources/**"
             ]
         )
     ]
