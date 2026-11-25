@@ -16,10 +16,6 @@ let project = Project(
             .appleGenericVersioningSystem()
             .currentProjectVersion(buildNumber)
             .merging([
-                "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
-                "ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS": true,
-                "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
-                "ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS": true,
                 "ENABLE_USER_SCRIPT_SANDBOXING": true,
                 "MARKETING_VERSION": "0.0.0", // x-release-please-version
                 "STRING_CATALOG_GENERATE_SYMBOLS": true
@@ -44,6 +40,8 @@ let project = Project(
                 "CFBundleShortVersionString": "$(MARKETING_VERSION)",
                 "CFBundleVersion": "$(CURRENT_PROJECT_VERSION)",
                 "ITSAppUsesNonExemptEncryption": false,
+                "NSAlarmKitUsageDescription": "Alarms are used to time Pomodoros or breaks and alert you when they are complete.",
+                "NSSupportsLiveActivities": true,
                 "UILaunchScreen": [:]
             ]),
             sources: [
@@ -51,6 +49,76 @@ let project = Project(
             ],
             resources: [
                 "Time/Resources/**"
+            ],
+            dependencies: [
+                .target(name: "TimeShare"),
+                .target(name: "TimeWidgetExtension")
+            ],
+            settings: .settings(
+                base: [
+                    "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
+                    "ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS": true,
+                    "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
+                    "ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS": true
+                ],
+                configurations: [
+                    .debug(name: .debug),
+                    .release(name: .release)
+                ]
+            )
+        ),
+        .target(
+            name: "TimeShare",
+            destinations: [
+                .iPad,
+                .iPhone
+            ],
+            product: .framework,
+            bundleId: "software.naked.time.share",
+            deploymentTargets: .iOS("27.0"),
+            sources: [
+                "TimeShare/Sources/**"
+            ],
+            settings: .settings(
+                base: [
+                    "APPLICATION_EXTENSION_API_ONLY": true,
+                    "ENABLE_MODULE_VERIFIER": true,
+                    "MODULE_VERIFIER_SUPPORTED_LANGUAGE_STANDARDS": [
+                        "gnu11",
+                        "gnu++14"
+                    ]
+                ],
+                configurations: [
+                    .debug(name: .debug),
+                    .release(name: .release)
+                ]
+            )
+        ),
+        .target(
+            name: "TimeWidgetExtension",
+            destinations: [
+                .iPad,
+                .iPhone
+            ],
+            product: .appExtension,
+            bundleId: "software.naked.time.widgets",
+            deploymentTargets: .iOS("27.0"),
+            infoPlist: .extendingDefault(with: [
+                "CFBundleDisplayName": "Naked Time",
+                "CFBundleShortVersionString": "$(MARKETING_VERSION)",
+                "CFBundleVersion": "$(CURRENT_PROJECT_VERSION)",
+                "NSExtension": [
+                    "NSExtensionPointIdentifier": "com.apple.widgetkit-extension"
+                ]
+            ]),
+            sources: [
+                "TimeWidgetExtension/Sources/**"
+            ],
+            resources: [
+                "TimeWidgetExtension/Resources/**"
+            ],
+            dependencies: [
+                .target(name: "TimeShare")
             ]
         ),
         .target(
@@ -61,8 +129,13 @@ let project = Project(
             ],
             product: .unitTests,
             bundleId: "software.naked.time.tests",
+            deploymentTargets: .iOS("27.0"),
             sources: [
                 "TimeTests/Sources/**"
+            ],
+            dependencies: [
+                .target(name: "Time"),
+                .target(name: "TimeShare")
             ]
         )
     ]
