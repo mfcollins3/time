@@ -12,6 +12,17 @@
           }
         }
       }
+    },
+    "NSAlarmKitUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alarms are used to time Pomodoros or breaks and alert you when they are complete."
+          }
+        }
+      }
     }
   },
   "version" : "1.3"
