@@ -23,6 +23,17 @@
         }
       }
     },
+    "pomodoro_time_remaining" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time remaining"
+          }
+        }
+      }
+    },
     "start_pomodoro" : {
       "extractionState" : "manual",
       "localizations" : {
