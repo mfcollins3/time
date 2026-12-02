@@ -2,6 +2,7 @@
 // Licensed under the Naked Time license. See LICENSE.md for details.
 
 import FirebaseCore
+import OSLog
 import UIKit
 
 class AppDelegate: NSObject, UIApplicationDelegate {
@@ -11,8 +12,15 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: LaunchOptions? = nil
     ) -> Bool {
-        FirebaseApp.configure()
-        AnalyticsConsent.configure()
+        // `GoogleService-Info.plist` is not in the repository. Without it
+        // the app runs with Firebase turned off.
+        if Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") != nil {
+            FirebaseApp.configure()
+            AnalyticsConsent.configure()
+        } else {
+            Logger(subsystem: "software.naked.time", category: "Firebase")
+                .warning("GoogleService-Info.plist not found; Firebase is disabled")
+        }
         return true
     }
 }

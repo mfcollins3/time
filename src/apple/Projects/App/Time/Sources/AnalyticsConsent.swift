@@ -2,6 +2,7 @@
 // Licensed under the Naked Time license. See LICENSE.md for details.
 
 import FirebaseAnalytics
+import FirebaseCore
 import Foundation
 
 /// The user's choice about whether Naked Time may record anonymous product
@@ -40,6 +41,8 @@ enum AnalyticsConsent {
     /// Applies a change made by the user. Opting out also clears the analytics
     /// identifier and any events that have not been uploaded.
     static func setEnabled(_ enabled: Bool) {
+        // Firebase is not configured when `GoogleService-Info.plist` is missing.
+        guard FirebaseApp.app() != nil else { return }
         Analytics.setAnalyticsCollectionEnabled(enabled)
         if !enabled {
             Analytics.resetAnalyticsData()
