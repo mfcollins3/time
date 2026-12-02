@@ -3,16 +3,12 @@
 
 import AlarmKit
 import FirebaseAnalytics
+import SwiftData
 import SwiftUI
 import TimeShare
 
 struct MainView: View {
-    #if DEBUG
-    /// Shortened so that the whole countdown can be watched during development.
-    private static let pomodoroDuration: TimeInterval = 60
-    #else
-    private static let pomodoroDuration: TimeInterval = 25 * 60
-    #endif
+    @Environment(\.modelContext) private var modelContext
 
     @State private var alarmID: Alarm.ID?
     @State private var endDate: Date?
@@ -25,6 +21,8 @@ struct MainView: View {
     @AppStorage(CrashReportingConsent.promptedKey) private var crashReportingPrompted = false
 
     private var isRunning: Bool { endDate != nil }
+
+    private var store: PomodoroStore { PomodoroStore(context: modelContext) }
 
     var body: some View {
         NavigationStack {
@@ -89,7 +87,7 @@ struct MainView: View {
             TimelineView(.animation(paused: !isRunning)) { context in
                 PomodoroGauge(
                     remaining: remainingTime(at: context.date),
-                    duration: Self.pomodoroDuration
+                    duration: Pomodoro.duration
                 )
             }
 
@@ -107,26 +105,51 @@ struct MainView: View {
         .padding(32)
         .analyticsScreen(name: "Main", class: "MainView")
         .task {
-            for await alarms in AlarmManager.shared.alarmUpdates {
-                guard let alarmID else {
-                    continue
-                }
+            // Catch up on what happened while the app was not running.
+            syncWithAlarms()
 
+            // An update can be older than the Pomodoro just started, so it
+            // only signals that the current alarms should be read.
+            for await _ in AlarmManager.shared.alarmUpdates {
+                syncWithAlarms()
+            }
+        }
+    }
+
+    /// Brings the history and the timer up to date with the current alarms.
+    private func syncWithAlarms() {
+        do {
+            let states = Dictionary(
+                uniqueKeysWithValues: try AlarmManager.shared.alarms.map { ($0.id, $0.state) }
+            )
+            let now = Date.now
+
+            if let alarmID, states[alarmID] == .alerting {
+                try store.complete(publicID: alarmID, at: now)
+            }
+            let running = try store.reconcile(activeAlarms: states, now: now)
+
+            if let alarmID {
                 // A missing alarm was cancelled or dismissed.
-                let alarm = alarms.first { $0.id == alarmID }
-                if alarm == nil || alarm?.state == .alerting {
+                if states[alarmID] == nil || states[alarmID] == .alerting {
                     resetPomodoro()
                 }
+            } else if let running {
+                // Resume the timer after a relaunch.
+                alarmID = running.publicID
+                endDate = running.scheduledEndTime
             }
+        } catch {
+            print("Error updating the Pomodoro history: \(error)")
         }
     }
 
     private func remainingTime(at date: Date) -> TimeInterval {
         guard let endDate else {
-            return Self.pomodoroDuration
+            return Pomodoro.duration
         }
 
-        return min(max(endDate.timeIntervalSince(date), 0), Self.pomodoroDuration)
+        return min(max(endDate.timeIntervalSince(date), 0), Pomodoro.duration)
     }
 
     private func resetPomodoro() {
@@ -178,7 +201,7 @@ struct MainView: View {
 
     private func performPomodoro() async {
         let countdownDuration = Alarm.CountdownDuration(
-            preAlert: Self.pomodoroDuration,
+            preAlert: Pomodoro.duration,
             postAlert: nil
         )
 
@@ -201,15 +224,28 @@ struct MainView: View {
             countdownDuration: countdownDuration,
             attributes: attributes
         )
+        // Taken before scheduling, so that the recorded end is never later than
+        // the alarm.
+        let startTime = Date.now
         do {
             _ = try await AlarmManager.shared.schedule(
                 id: id,
                 configuration: alarmConfiguration
             )
-            alarmID = id
-            endDate = Date.now.addingTimeInterval(Self.pomodoroDuration)
         } catch {
             print("Error scheduling alarm: \(error)")
+            return
+        }
+
+        do {
+            let pomodoro = try store.start(publicID: id, at: startTime)
+            alarmID = id
+            endDate = pomodoro.scheduledEndTime
+        } catch {
+            // Never run a Pomodoro that is not recorded.
+            print("Error recording Pomodoro: \(error)")
+            modelContext.rollback()
+            try? AlarmManager.shared.cancel(id: id)
         }
     }
 }
@@ -299,4 +335,5 @@ private struct PomodoroGauge: View {
 
 #Preview {
     MainView()
+        .modelContainer(for: Pomodoro.self, inMemory: true)
 }
