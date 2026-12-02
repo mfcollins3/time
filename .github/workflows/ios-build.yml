@@ -152,7 +152,7 @@ jobs:
           xcodebuild test \
             -workspace Time.xcworkspace \
             -scheme Time \
-            -destination 'platform=iOS Simulator,name=iPhone 17' \
+            -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
             -resultBundlePath "$RUNNER_TEMP/Test.xcresult" \
             CODE_SIGNING_ALLOWED=NO
 
