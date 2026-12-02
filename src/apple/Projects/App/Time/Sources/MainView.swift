@@ -50,17 +50,19 @@ struct MainView: View {
                     Text("analytics_prompt_message")
                 }
                 .onAppear {
-                    if analyticsPrompted == false {
-                        showingAnalyticsPrompt = true
-                    }
+                    showingAnalyticsPrompt = AnalyticsConsent.needsPrompt()
+                }
+                // The choice can change here, in the in-app settings, or in the
+                // Settings app while this app is in the background.
+                .onChange(of: analyticsEnabled) { _, enabled in
+                    AnalyticsConsent.setEnabled(enabled)
                 }
         }
     }
 
     private func answerAnalyticsPrompt(optIn: Bool) {
-        analyticsEnabled = optIn
         analyticsPrompted = true
-        AnalyticsConsent.setEnabled(optIn)
+        analyticsEnabled = optIn
     }
 
     private var content: some View {

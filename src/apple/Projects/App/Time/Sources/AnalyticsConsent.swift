@@ -24,9 +24,11 @@ enum AnalyticsConsent {
         defaults.bool(forKey: defaultsKey)
     }
 
-    /// Whether the first-launch prompt still needs to be shown.
+    /// Whether the first-launch prompt still needs to be shown. It is not
+    /// needed once it has been answered, or once the user has already made a
+    /// choice in the Settings app.
     static func needsPrompt(in defaults: UserDefaults = .standard) -> Bool {
-        !defaults.bool(forKey: promptedKey)
+        !defaults.bool(forKey: promptedKey) && defaults.object(forKey: defaultsKey) == nil
     }
 
     /// Applies the stored choice. Call once, right after

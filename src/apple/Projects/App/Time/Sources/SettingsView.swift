@@ -27,9 +27,6 @@ struct SettingsView: View {
                     }
                 }
             }
-            .onChange(of: analyticsEnabled) { _, enabled in
-                AnalyticsConsent.setEnabled(enabled)
-            }
             .analyticsScreen(name: "Settings", class: "SettingsView")
         }
     }

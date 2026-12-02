@@ -29,6 +29,14 @@ struct AnalyticsConsentTests {
         #expect(AnalyticsConsent.needsPrompt(in: defaults) == false)
     }
 
+    @Test func promptIsNotNeededOnceTheChoiceIsMadeInTheSettingsApp() throws {
+        let defaults = try makeDefaults()
+
+        defaults.set(false, forKey: AnalyticsConsent.defaultsKey)
+
+        #expect(AnalyticsConsent.needsPrompt(in: defaults) == false)
+    }
+
     @Test func optInIsReadFromUserDefaults() throws {
         let defaults = try makeDefaults()
 
