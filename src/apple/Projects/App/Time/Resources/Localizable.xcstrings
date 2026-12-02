@@ -1,6 +1,94 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "analytics_explanation" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help improve Naked Time by sharing anonymous information about which features you use, collected with Google Analytics. This data is used only to understand and improve the product. It is never used for advertising and is not used to track you across other apps or websites. This is off unless you turn it on, and you can change it at any time."
+          }
+        }
+      }
+    },
+    "analytics_prompt_accept" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share Usage Data"
+          }
+        }
+      }
+    },
+    "analytics_prompt_decline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Now"
+          }
+        }
+      }
+    },
+    "analytics_prompt_message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share anonymous information about which features you use to help improve Naked Time. It is collected with Google Analytics, is never used for advertising, and is not used to track you across other apps or websites. You can change this at any time in Settings."
+          }
+        }
+      }
+    },
+    "analytics_prompt_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help Improve Naked Time?"
+          }
+        }
+      }
+    },
+    "analytics_section_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usage Analytics"
+          }
+        }
+      }
+    },
+    "analytics_toggle_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share Usage Data"
+          }
+        }
+      }
+    },
+    "done" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        }
+      }
+    },
     "pomodoro_alert_title" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -30,6 +118,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Time remaining"
+          }
+        }
+      }
+    },
+    "privacy_policy_link" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacy Policy"
+          }
+        }
+      }
+    },
+    "settings_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings"
           }
         }
       }

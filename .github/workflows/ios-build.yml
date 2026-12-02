@@ -47,6 +47,9 @@ on:
       APPLE_API_ISSUER_ID:
         description: App Store Connect API issuer ID
         required: false
+      GOOGLE_SERVICE_INFO_PLIST:
+        description: Base64-encoded Firebase GoogleService-Info.plist
+        required: false
 
 permissions:
   contents: read
@@ -105,6 +108,24 @@ jobs:
             echo "APPLE_API_KEY_ID=$API_KEY_ID"
             echo "APPLE_API_ISSUER_ID=$API_ISSUER_ID"
           } >> "$GITHUB_ENV"
+
+      # The plist is not in the repository. It must exist before Tuist
+      # generates the project so that the resources glob picks it up.
+      - name: Write GoogleService-Info.plist
+        env:
+          GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+          DELIVER: ${{ inputs.deliver }}
+        run: |
+          set -euo pipefail
+          if [ -n "$GOOGLE_SERVICE_INFO_PLIST" ]; then
+            echo "$GOOGLE_SERVICE_INFO_PLIST" | base64 --decode \
+              > Projects/App/Time/Resources/GoogleService-Info.plist
+          elif [ "$DELIVER" = "true" ]; then
+            echo "::error::GOOGLE_SERVICE_INFO_PLIST secret is not set"
+            exit 1
+          else
+            echo "::notice::GOOGLE_SERVICE_INFO_PLIST is not set; building without Firebase"
+          fi
 
       - name: Determine build number
         id: build_number
@@ -192,3 +213,7 @@ jobs:
       - name: Remove API key
         if: always() && inputs.deliver
         run: rm -f "$RUNNER_TEMP/AuthKey.p8"
+
+      - name: Remove GoogleService-Info.plist
+        if: always()
+        run: rm -f Projects/App/Time/Resources/GoogleService-Info.plist

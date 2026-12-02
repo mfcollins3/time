@@ -9,6 +9,11 @@ let package = Package(
     name: "Time",
     defaultLocalization: "en-US",
     platforms: [.iOS(.v27)],
-    dependencies: [],
+    dependencies: [
+        .package(
+            url: "https://github.com/firebase/firebase-ios-sdk.git",
+            exact: "13.2.0"
+        )
+    ],
     targets: []
 )

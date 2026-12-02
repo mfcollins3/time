@@ -67,6 +67,21 @@ The iOS app is configured in `Projects/App/Project.swift`:
   TUIST_BUILD_NUMBER=42 tuist generate
   ```
 
+## Firebase configuration
+
+`GoogleService-Info.plist` is not in the repository (it is gitignored). To
+build with Firebase, download it from the Firebase console (Project settings,
+iOS app `software.naked.time`) and save it as
+`Projects/App/Time/Resources/GoogleService-Info.plist`, then run
+`tuist generate`. Without the file the app still builds and runs, but logs a
+warning and leaves Firebase (Analytics, Crashlytics) turned off.
+
+To set or update the CI secret:
+
+```bash
+base64 -i GoogleService-Info.plist | gh secret set GOOGLE_SERVICE_INFO_PLIST
+```
+
 ## CI/CD and TestFlight
 
 * `.github/workflows/ios.yml` builds and runs the unit tests for pull requests
@@ -80,6 +95,10 @@ The iOS app is configured in `Projects/App/Project.swift`:
   only talks to App Store Connect.
 * Secrets: `APPLE_API_KEY_P8`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER_ID`. The
   key needs the Admin role for cloud-managed signing.
+* `GOOGLE_SERVICE_INFO_PLIST` is the base64-encoded Firebase configuration
+  (see above). The workflow writes it to `Projects/App/Time/Resources/`
+  before `tuist generate`. Deliveries fail without it; test-only runs
+  continue without Firebase.
 * The `Internal` group must have automatic distribution enabled in App Store
   Connect, because internal uploads do not wait for build processing.
 

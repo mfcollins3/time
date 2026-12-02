@@ -2,6 +2,7 @@
 // Licensed under the Naked Time license. See LICENSE.md for details.
 
 import AlarmKit
+import FirebaseAnalytics
 import SwiftUI
 import TimeShare
 
@@ -15,10 +16,51 @@ struct MainView: View {
 
     @State private var alarmID: Alarm.ID?
     @State private var endDate: Date?
+    @State private var showingSettings = false
+    @State private var showingAnalyticsPrompt = false
+    @AppStorage(AnalyticsConsent.defaultsKey) private var analyticsEnabled = false
+    @AppStorage(AnalyticsConsent.promptedKey) private var analyticsPrompted = false
 
     private var isRunning: Bool { endDate != nil }
 
     var body: some View {
+        NavigationStack {
+            content
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            showingSettings = true
+                        } label: {
+                            Image(systemName: "gearshape")
+                        }
+                        .accessibilityLabel(Text("settings_title"))
+                    }
+                }
+                .sheet(isPresented: $showingSettings) {
+                    SettingsView()
+                }
+                .sheet(isPresented: $showingAnalyticsPrompt) {
+                    AnalyticsPromptView { optIn in
+                        answerAnalyticsPrompt(optIn: optIn)
+                    }
+                }
+                .onAppear {
+                    showingAnalyticsPrompt = AnalyticsConsent.needsPrompt()
+                }
+                // The choice can change here, in the in-app settings, or in the
+                // Settings app while this app is in the background.
+                .onChange(of: analyticsEnabled) { _, enabled in
+                    AnalyticsConsent.setEnabled(enabled)
+                }
+        }
+    }
+
+    private func answerAnalyticsPrompt(optIn: Bool) {
+        analyticsPrompted = true
+        analyticsEnabled = optIn
+    }
+
+    private var content: some View {
         VStack(spacing: 48) {
             TimelineView(.animation(paused: !isRunning)) { context in
                 PomodoroGauge(
@@ -39,6 +81,7 @@ struct MainView: View {
             .disabled(isRunning)
         }
         .padding(32)
+        .analyticsScreen(name: "Main", class: "MainView")
         .task {
             for await alarms in AlarmManager.shared.alarmUpdates {
                 guard let alarmID else {

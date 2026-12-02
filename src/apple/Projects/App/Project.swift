@@ -39,6 +39,13 @@ let project = Project(
                 "CFBundleIconName": "AppIcon",
                 "CFBundleShortVersionString": "$(MARKETING_VERSION)",
                 "CFBundleVersion": "$(CURRENT_PROJECT_VERSION)",
+                // Analytics is opt-in: collection stays off until the user turns
+                // it on (see `AnalyticsConsent`), and is never used for ads.
+                "FIREBASE_ANALYTICS_COLLECTION_ENABLED": false,
+                "FirebaseAutomaticScreenReportingEnabled": false,
+                "GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_PERSONALIZATION_SIGNALS": false,
+                "GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_STORAGE": false,
+                "GOOGLE_ANALYTICS_REGISTRATION_WITH_AD_NETWORK_ENABLED": false,
                 "ITSAppUsesNonExemptEncryption": false,
                 "NSAlarmKitUsageDescription": "Alarms are used to time Pomodoros or breaks and alert you when they are complete.",
                 "NSSupportsLiveActivities": true,
@@ -51,6 +58,7 @@ let project = Project(
                 "Time/Resources/**"
             ],
             dependencies: [
+                .external(name: "FirebaseAnalyticsCore"),
                 .target(name: "TimeShare"),
                 .target(name: "TimeWidgetExtension")
             ],
@@ -59,7 +67,10 @@ let project = Project(
                     "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
                     "ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS": true,
                     "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
-                    "ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS": true
+                    "ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS": true,
+                    // Firebase and GoogleUtilities rely on Objective-C categories
+                    // (e.g. `NSData+GULGzip`), which are stripped without -ObjC.
+                    "OTHER_LDFLAGS": ["$(inherited)", "-ObjC"]
                 ],
                 configurations: [
                     .debug(name: .debug),

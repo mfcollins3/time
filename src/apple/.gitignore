@@ -3,6 +3,10 @@
 
 .build/
 Derived/
+
+# Firebase configuration. Each developer downloads their own copy; CI writes it
+# from a secret. See CLAUDE.md.
+Projects/App/Time/Resources/GoogleService-Info.plist
 *.xcodeproj/
 *.xcworkspace/
 
