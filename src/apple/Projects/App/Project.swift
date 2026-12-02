@@ -58,7 +58,7 @@ let project = Project(
                 "Time/Resources/**"
             ],
             dependencies: [
-                .external(name: "FirebaseAnalytics"),
+                .external(name: "FirebaseAnalyticsCore"),
                 .target(name: "TimeShare"),
                 .target(name: "TimeWidgetExtension")
             ],
