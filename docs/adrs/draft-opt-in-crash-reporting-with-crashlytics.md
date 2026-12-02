@@ -89,5 +89,7 @@ and that the report arrives, symbolicated, when it is on.
 
 ## More Information
 
-* Extends the opt-in analytics approach in the iOS app (`AnalyticsConsent`).
+* Extends [Measure iOS app usage with Firebase Analytics, opt-in
+  only](draft-opt-in-usage-analytics-with-firebase.md) by reusing its Firebase
+  SDK and opt-in approach.
 * Related: [Sign the iOS app automatically and derive the build number from CI](draft-sign-ios-app-automatically.md).
