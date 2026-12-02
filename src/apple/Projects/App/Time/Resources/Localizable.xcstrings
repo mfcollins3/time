@@ -166,6 +166,39 @@
         }
       }
     },
+    "history_empty_message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finished Pomodoros will appear here."
+          }
+        }
+      }
+    },
+    "history_empty_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Pomodoros Yet"
+          }
+        }
+      }
+    },
+    "history_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "History"
+          }
+        }
+      }
+    },
     "pomodoro_alert_title" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -177,6 +210,17 @@
         }
       }
     },
+    "pomodoro_completed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Completed"
+          }
+        }
+      }
+    },
     "pomodoro_countdown_title" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -184,6 +228,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pomodoro in progress"
+          }
+        }
+      }
+    },
+    "pomodoro_not_completed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not completed"
           }
         }
       }

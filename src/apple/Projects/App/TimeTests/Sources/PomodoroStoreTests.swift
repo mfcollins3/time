@@ -126,4 +126,42 @@ struct PomodoroStoreTests {
         #expect(try onlyRecord().endTime == nil)
         #expect(try !onlyRecord().isCancelled)
     }
+
+    @Test func historyIsMostRecentFirst() throws {
+        let ids = (0..<3).map { _ in UUID.v7() }
+        for (offset, id) in ids.enumerated() {
+            let date = start.addingTimeInterval(Double(offset) * 3600)
+            try store.start(publicID: id, at: date)
+            try store.complete(publicID: id, at: date.addingTimeInterval(60))
+        }
+
+        #expect(try store.history().map(\.publicID) == ids.reversed())
+    }
+
+    @Test func historyExcludesRunningPomodoro() throws {
+        let done = UUID.v7()
+        try store.start(publicID: done, at: start)
+        try store.complete(publicID: done, at: early)
+        try store.start(publicID: .v7(), at: late)
+
+        #expect(try store.history().map(\.publicID) == [done])
+    }
+
+    @Test func historyIncludesCancelledPomodoro() throws {
+        let id = UUID.v7()
+        try store.start(publicID: id, at: start)
+        try store.reconcile(activeAlarms: [:], now: early)
+
+        let history = try store.history()
+        #expect(history.map(\.publicID) == [id])
+        #expect(history.first?.isCompleted == false)
+    }
+
+    @Test func historyIncludesCompletedPomodoro() throws {
+        let id = UUID.v7()
+        try store.start(publicID: id, at: start)
+        try store.complete(publicID: id, at: early)
+
+        #expect(try store.history().first?.isCompleted == true)
+    }
 }

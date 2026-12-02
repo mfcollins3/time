@@ -28,6 +28,14 @@ struct MainView: View {
         NavigationStack {
             content
                 .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        NavigationLink {
+                            PomodoroHistoryView()
+                        } label: {
+                            Image(systemName: "clock.arrow.circlepath")
+                        }
+                        .accessibilityLabel(Text("history_title"))
+                    }
                     ToolbarItem(placement: .topBarTrailing) {
                         Button {
                             showingSettings = true
