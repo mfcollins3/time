@@ -67,7 +67,10 @@ let project = Project(
                     "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
                     "ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS": true,
                     "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
-                    "ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS": true
+                    "ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS": true,
+                    // Firebase and GoogleUtilities rely on Objective-C categories
+                    // (e.g. `NSData+GULGzip`), which are stripped without -ObjC.
+                    "OTHER_LDFLAGS": ["$(inherited)", "-ObjC"]
                 ],
                 configurations: [
                     .debug(name: .debug),
