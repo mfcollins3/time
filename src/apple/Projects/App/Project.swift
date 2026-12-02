@@ -39,7 +39,13 @@ let project = Project(
                 "CFBundleIconName": "AppIcon",
                 "CFBundleShortVersionString": "$(MARKETING_VERSION)",
                 "CFBundleVersion": "$(CURRENT_PROJECT_VERSION)",
+                // Analytics is opt-in: collection stays off until the user turns
+                // it on (see `AnalyticsConsent`), and is never used for ads.
+                "FIREBASE_ANALYTICS_COLLECTION_ENABLED": false,
                 "FirebaseAutomaticScreenReportingEnabled": false,
+                "GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_PERSONALIZATION_SIGNALS": false,
+                "GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_STORAGE": false,
+                "GOOGLE_ANALYTICS_REGISTRATION_WITH_AD_NETWORK_ENABLED": false,
                 "ITSAppUsesNonExemptEncryption": false,
                 "NSAlarmKitUsageDescription": "Alarms are used to time Pomodoros or breaks and alert you when they are complete.",
                 "NSSupportsLiveActivities": true,

@@ -12,6 +12,7 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         didFinishLaunchingWithOptions launchOptions: LaunchOptions? = nil
     ) -> Bool {
         FirebaseApp.configure()
+        AnalyticsConsent.configure()
         return true
     }
 }

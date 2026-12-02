@@ -16,10 +16,30 @@ struct MainView: View {
 
     @State private var alarmID: Alarm.ID?
     @State private var endDate: Date?
+    @State private var showingSettings = false
 
     private var isRunning: Bool { endDate != nil }
 
     var body: some View {
+        NavigationStack {
+            content
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            showingSettings = true
+                        } label: {
+                            Image(systemName: "gearshape")
+                        }
+                        .accessibilityLabel(Text("settings_title"))
+                    }
+                }
+                .sheet(isPresented: $showingSettings) {
+                    SettingsView()
+                }
+        }
+    }
+
+    private var content: some View {
         VStack(spacing: 48) {
             TimelineView(.animation(paused: !isRunning)) { context in
                 PomodoroGauge(
