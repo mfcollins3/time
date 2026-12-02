@@ -3,12 +3,6 @@
 
 import SwiftUI
 
-/// The Naked Time privacy policy. It opens in the device's web browser.
-enum PrivacyPolicy {
-    // The string is a valid URL literal, so this cannot fail.
-    static let url = URL(string: "https://www.iubenda.com/privacy-policy/70595770")!
-}
-
 /// The one-time prompt that asks whether Naked Time may record anonymous
 /// product usage with Google Analytics.
 struct AnalyticsPromptView: View {
