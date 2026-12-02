@@ -42,6 +42,9 @@ let project = Project(
                 // Analytics is opt-in: collection stays off until the user turns
                 // it on (see `AnalyticsConsent`), and is never used for ads.
                 "FIREBASE_ANALYTICS_COLLECTION_ENABLED": false,
+                // Crash reporting is opt-in too: Crashlytics stays off until
+                // the user turns it on (see `CrashReportingConsent`).
+                "FirebaseCrashlyticsCollectionEnabled": false,
                 "FirebaseAutomaticScreenReportingEnabled": false,
                 "GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_PERSONALIZATION_SIGNALS": false,
                 "GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_STORAGE": false,
@@ -59,6 +62,7 @@ let project = Project(
             ],
             dependencies: [
                 .external(name: "FirebaseAnalyticsCore"),
+                .external(name: "FirebaseCrashlytics"),
                 .target(name: "TimeShare"),
                 .target(name: "TimeWidgetExtension")
             ],
@@ -68,6 +72,9 @@ let project = Project(
                     "ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS": true,
                     "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
                     "ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS": true,
+                    // Crashlytics needs dSYMs to symbolicate crashes, including
+                    // crashes in debug builds.
+                    "DEBUG_INFORMATION_FORMAT": "dwarf-with-dsym",
                     // Firebase and GoogleUtilities rely on Objective-C categories
                     // (e.g. `NSData+GULGzip`), which are stripped without -ObjC.
                     "OTHER_LDFLAGS": ["$(inherited)", "-ObjC"]
