@@ -39,15 +39,10 @@ struct MainView: View {
                 .sheet(isPresented: $showingSettings) {
                     SettingsView()
                 }
-                .alert("analytics_prompt_title", isPresented: $showingAnalyticsPrompt) {
-                    Button("analytics_prompt_accept") {
-                        answerAnalyticsPrompt(optIn: true)
+                .sheet(isPresented: $showingAnalyticsPrompt) {
+                    AnalyticsPromptView { optIn in
+                        answerAnalyticsPrompt(optIn: optIn)
                     }
-                    Button("analytics_prompt_decline", role: .cancel) {
-                        answerAnalyticsPrompt(optIn: false)
-                    }
-                } message: {
-                    Text("analytics_prompt_message")
                 }
                 .onAppear {
                     showingAnalyticsPrompt = AnalyticsConsent.needsPrompt()

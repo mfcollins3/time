@@ -17,6 +17,10 @@ struct SettingsView: View {
                 } footer: {
                     Text("analytics_explanation")
                 }
+
+                Section {
+                    Link("privacy_policy_link", destination: PrivacyPolicy.url)
+                }
             }
             .navigationTitle("settings_title")
             .navigationBarTitleDisplayMode(.inline)
