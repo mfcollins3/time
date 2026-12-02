@@ -39,6 +39,7 @@ let project = Project(
                 "CFBundleIconName": "AppIcon",
                 "CFBundleShortVersionString": "$(MARKETING_VERSION)",
                 "CFBundleVersion": "$(CURRENT_PROJECT_VERSION)",
+                "FirebaseAutomaticScreenReportingEnabled": false,
                 "ITSAppUsesNonExemptEncryption": false,
                 "NSAlarmKitUsageDescription": "Alarms are used to time Pomodoros or breaks and alert you when they are complete.",
                 "NSSupportsLiveActivities": true,
@@ -51,6 +52,7 @@ let project = Project(
                 "Time/Resources/**"
             ],
             dependencies: [
+                .external(name: "FirebaseAnalytics"),
                 .target(name: "TimeShare"),
                 .target(name: "TimeWidgetExtension")
             ],

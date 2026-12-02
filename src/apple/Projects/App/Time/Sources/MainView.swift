@@ -2,6 +2,7 @@
 // Licensed under the Naked Time license. See LICENSE.md for details.
 
 import AlarmKit
+import FirebaseAnalytics
 import SwiftUI
 import TimeShare
 
@@ -39,6 +40,7 @@ struct MainView: View {
             .disabled(isRunning)
         }
         .padding(32)
+        .analyticsScreen(name: "Main", class: "MainView")
         .task {
             for await alarms in AlarmManager.shared.alarmUpdates {
                 guard let alarmID else {
