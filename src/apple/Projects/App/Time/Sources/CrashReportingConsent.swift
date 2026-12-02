@@ -1,6 +1,7 @@
 // Copyright 2026 Michael F. Collins, III
 // Licensed under the Naked Time license. See LICENSE.md for details.
 
+import FirebaseCore
 import FirebaseCrashlytics
 import Foundation
 
@@ -46,6 +47,8 @@ enum CrashReportingConsent {
     /// Applies a change made by the user. Opting out also deletes any reports
     /// that have not been uploaded.
     static func setEnabled(_ enabled: Bool) {
+        // Firebase is not configured when `GoogleService-Info.plist` is missing.
+        guard FirebaseApp.app() != nil else { return }
         let crashlytics = Crashlytics.crashlytics()
         crashlytics.setCrashlyticsCollectionEnabled(enabled)
         if !enabled {

@@ -182,6 +182,7 @@ jobs:
 
       # Crashlytics needs the dSYMs to symbolicate crashes. The upload is
       # synchronous so that a failure shows up in this job.
+      # The plist was written from the secret before the project was generated.
       - name: Upload dSYMs to Crashlytics
         if: inputs.deliver
         run: |
