@@ -20,6 +20,15 @@ struct AnalyticsConsentTests {
         #expect(AnalyticsConsent.isEnabled(in: defaults) == false)
     }
 
+    @Test func promptIsNeededUntilItIsAnswered() throws {
+        let defaults = try makeDefaults()
+        #expect(AnalyticsConsent.needsPrompt(in: defaults))
+
+        defaults.set(true, forKey: AnalyticsConsent.promptedKey)
+
+        #expect(AnalyticsConsent.needsPrompt(in: defaults) == false)
+    }
+
     @Test func optInIsReadFromUserDefaults() throws {
         let defaults = try makeDefaults()
 

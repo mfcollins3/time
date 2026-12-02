@@ -17,6 +17,9 @@ struct MainView: View {
     @State private var alarmID: Alarm.ID?
     @State private var endDate: Date?
     @State private var showingSettings = false
+    @State private var showingAnalyticsPrompt = false
+    @AppStorage(AnalyticsConsent.defaultsKey) private var analyticsEnabled = false
+    @AppStorage(AnalyticsConsent.promptedKey) private var analyticsPrompted = false
 
     private var isRunning: Bool { endDate != nil }
 
@@ -36,7 +39,28 @@ struct MainView: View {
                 .sheet(isPresented: $showingSettings) {
                     SettingsView()
                 }
+                .alert("analytics_prompt_title", isPresented: $showingAnalyticsPrompt) {
+                    Button("analytics_prompt_accept") {
+                        answerAnalyticsPrompt(optIn: true)
+                    }
+                    Button("analytics_prompt_decline", role: .cancel) {
+                        answerAnalyticsPrompt(optIn: false)
+                    }
+                } message: {
+                    Text("analytics_prompt_message")
+                }
+                .onAppear {
+                    if analyticsPrompted == false {
+                        showingAnalyticsPrompt = true
+                    }
+                }
         }
+    }
+
+    private func answerAnalyticsPrompt(optIn: Bool) {
+        analyticsEnabled = optIn
+        analyticsPrompted = true
+        AnalyticsConsent.setEnabled(optIn)
     }
 
     private var content: some View {

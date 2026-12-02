@@ -15,9 +15,18 @@ enum AnalyticsConsent {
     /// The `UserDefaults` key that stores the opt-in. Use with `@AppStorage`.
     static let defaultsKey = "analyticsCollectionEnabled"
 
+    /// The `UserDefaults` key that records that the first-launch prompt was
+    /// answered, so that it is only shown once. Use with `@AppStorage`.
+    static let promptedKey = "analyticsPromptAnswered"
+
     /// Whether the user has opted in. `false` until they do.
     static func isEnabled(in defaults: UserDefaults = .standard) -> Bool {
         defaults.bool(forKey: defaultsKey)
+    }
+
+    /// Whether the first-launch prompt still needs to be shown.
+    static func needsPrompt(in defaults: UserDefaults = .standard) -> Bool {
+        !defaults.bool(forKey: promptedKey)
     }
 
     /// Applies the stored choice. Call once, right after
