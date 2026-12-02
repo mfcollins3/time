@@ -78,6 +78,83 @@
         }
       }
     },
+    "crash_reporting_explanation" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help fix problems in Naked Time by sending a report when the app crashes. A report contains technical details about the crash, such as your device model, iOS version, and what the app was doing, and is collected with Firebase Crashlytics. It is never used for advertising and is not used to track you across other apps or websites. This is off unless you turn it on, and you can change it at any time."
+          }
+        }
+      }
+    },
+    "crash_reporting_prompt_accept" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send Crash Reports"
+          }
+        }
+      }
+    },
+    "crash_reporting_prompt_decline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Now"
+          }
+        }
+      }
+    },
+    "crash_reporting_prompt_message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send a report when Naked Time crashes to help fix problems. A report contains technical details about the crash, such as your device model, iOS version, and what the app was doing. It is collected with Firebase Crashlytics, is never used for advertising, and is not used to track you across other apps or websites. You can change this at any time in Settings."
+          }
+        }
+      }
+    },
+    "crash_reporting_prompt_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send Crash Reports?"
+          }
+        }
+      }
+    },
+    "crash_reporting_section_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crash Reports"
+          }
+        }
+      }
+    },
+    "crash_reporting_toggle_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send Crash Reports"
+          }
+        }
+      }
+    },
     "done" : {
       "extractionState" : "manual",
       "localizations" : {

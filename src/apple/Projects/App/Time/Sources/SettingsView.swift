@@ -6,6 +6,7 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage(AnalyticsConsent.defaultsKey) private var analyticsEnabled = false
+    @AppStorage(CrashReportingConsent.defaultsKey) private var crashReportingEnabled = false
 
     var body: some View {
         NavigationStack {
@@ -16,6 +17,14 @@ struct SettingsView: View {
                     Text("analytics_section_title")
                 } footer: {
                     Text("analytics_explanation")
+                }
+
+                Section {
+                    Toggle("crash_reporting_toggle_title", isOn: $crashReportingEnabled)
+                } header: {
+                    Text("crash_reporting_section_title")
+                } footer: {
+                    Text("crash_reporting_explanation")
                 }
 
                 Section {

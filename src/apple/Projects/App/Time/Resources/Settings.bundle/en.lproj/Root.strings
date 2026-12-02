@@ -3,3 +3,7 @@
 "Usage Analytics" = "Usage Analytics";
 "Share Usage Data" = "Share Usage Data";
 "Analytics Footer" = "Help improve Naked Time by sharing anonymous information about which features you use, collected with Google Analytics. This data is used only to understand and improve the product. It is never used for advertising and is not used to track you across other apps or websites. This is off unless you turn it on.\n\nPrivacy policy: https://www.iubenda.com/privacy-policy/70595770";
+
+"Crash Reports" = "Crash Reports";
+"Send Crash Reports" = "Send Crash Reports";
+"Crash Reports Footer" = "Help fix problems in Naked Time by sending a report when the app crashes. A report contains technical details about the crash, such as your device model, iOS version, and what the app was doing, and is collected with Firebase Crashlytics. It is never used for advertising and is not used to track you across other apps or websites. This is off unless you turn it on.\n\nPrivacy policy: https://www.iubenda.com/privacy-policy/70595770";

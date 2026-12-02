@@ -18,8 +18,11 @@ struct MainView: View {
     @State private var endDate: Date?
     @State private var showingSettings = false
     @State private var showingAnalyticsPrompt = false
+    @State private var showingCrashReportingPrompt = false
     @AppStorage(AnalyticsConsent.defaultsKey) private var analyticsEnabled = false
     @AppStorage(AnalyticsConsent.promptedKey) private var analyticsPrompted = false
+    @AppStorage(CrashReportingConsent.defaultsKey) private var crashReportingEnabled = false
+    @AppStorage(CrashReportingConsent.promptedKey) private var crashReportingPrompted = false
 
     private var isRunning: Bool { endDate != nil }
 
@@ -39,25 +42,46 @@ struct MainView: View {
                 .sheet(isPresented: $showingSettings) {
                     SettingsView()
                 }
-                .sheet(isPresented: $showingAnalyticsPrompt) {
+                .sheet(isPresented: $showingAnalyticsPrompt, onDismiss: presentPendingPrompt) {
                     AnalyticsPromptView { optIn in
                         answerAnalyticsPrompt(optIn: optIn)
                     }
                 }
-                .onAppear {
-                    showingAnalyticsPrompt = AnalyticsConsent.needsPrompt()
+                .sheet(isPresented: $showingCrashReportingPrompt) {
+                    CrashReportingPromptView { optIn in
+                        answerCrashReportingPrompt(optIn: optIn)
+                    }
                 }
+                .onAppear(perform: presentPendingPrompt)
                 // The choice can change here, in the in-app settings, or in the
                 // Settings app while this app is in the background.
                 .onChange(of: analyticsEnabled) { _, enabled in
                     AnalyticsConsent.setEnabled(enabled)
                 }
+                .onChange(of: crashReportingEnabled) { _, enabled in
+                    CrashReportingConsent.setEnabled(enabled)
+                }
+        }
+    }
+
+    /// Shows the first-launch prompts one at a time: analytics first, then
+    /// crash reporting. Each is skipped once it has been answered.
+    private func presentPendingPrompt() {
+        if AnalyticsConsent.needsPrompt() {
+            showingAnalyticsPrompt = true
+        } else if CrashReportingConsent.needsPrompt() {
+            showingCrashReportingPrompt = true
         }
     }
 
     private func answerAnalyticsPrompt(optIn: Bool) {
         analyticsPrompted = true
         analyticsEnabled = optIn
+    }
+
+    private func answerCrashReportingPrompt(optIn: Bool) {
+        crashReportingPrompted = true
+        crashReportingEnabled = optIn
     }
 
     private var content: some View {

@@ -17,6 +17,7 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         if Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") != nil {
             FirebaseApp.configure()
             AnalyticsConsent.configure()
+            CrashReportingConsent.configure()
         } else {
             Logger(subsystem: "software.naked.time", category: "Firebase")
                 .warning("GoogleService-Info.plist not found; Firebase is disabled")

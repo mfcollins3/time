@@ -152,7 +152,7 @@ jobs:
           xcodebuild test \
             -workspace Time.xcworkspace \
             -scheme Time \
-            -destination 'platform=iOS Simulator,name=iPhone 17' \
+            -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
             -resultBundlePath "$RUNNER_TEMP/Test.xcresult" \
             CODE_SIGNING_ALLOWED=NO
 
@@ -179,6 +179,18 @@ jobs:
             -authenticationKeyPath "$APP_STORE_CONNECT_API_KEY_PATH" \
             -authenticationKeyID "$APPLE_API_KEY_ID" \
             -authenticationKeyIssuerID "$APPLE_API_ISSUER_ID"
+
+      # Crashlytics needs the dSYMs to symbolicate crashes. The upload is
+      # synchronous so that a failure shows up in this job.
+      # The plist was written from the secret before the project was generated.
+      - name: Upload dSYMs to Crashlytics
+        if: inputs.deliver
+        run: |
+          set -euo pipefail
+          Tuist/.build/checkouts/firebase-ios-sdk/Crashlytics/upload-symbols \
+            -gsp Projects/App/Time/Resources/GoogleService-Info.plist \
+            -p ios \
+            -- "$RUNNER_TEMP/Time.xcarchive/dSYMs"
 
       - name: Export IPA
         if: inputs.deliver
