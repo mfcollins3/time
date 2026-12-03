@@ -17,6 +17,7 @@ cmd-pomodoro-about = Work with Pomodoros
 cmd-pomodoro-start-about = Start a { $minutes }-minute Pomodoro and record it
 cmd-pomodoro-list-about = List recorded Pomodoros, most recent first
 cmd-pomodoro-delete-about = Delete a recorded Pomodoro
+cmd-pomodoro-update-about = Change the start or end time of a recorded Pomodoro
 
 ## Arguments
 arg-format-help = Output format: table, csv, or json (default: table)
@@ -28,6 +29,9 @@ arg-end-time-help = Only show Pomodoros started before this time; a date alone i
 arg-time-placeholder = TIME
 arg-pomodoro-id-help = ID (UUID) of the Pomodoro to delete
 arg-pomodoro-id-placeholder = ID
+arg-update-pomodoro-id-help = ID (UUID) of the Pomodoro to update
+arg-update-start-time-help = New start time (YYYY-MM-DDTHH:MM[:SS] or RFC 3339)
+arg-update-end-time-help = New end time (YYYY-MM-DDTHH:MM[:SS] or RFC 3339)
 
 ## Pomodoro
 pomodoro-end-prompt = A Pomodoro is in progress. End it? (y/N)
@@ -47,3 +51,6 @@ error-no-home-dir = Unable to determine the home directory.
 error-invalid-time = '{ $value }' is not a valid date or time. Use YYYY-MM-DD, YYYY-MM-DDTHH:MM[:SS], or RFC 3339.
 error-time-range = --start-time must be earlier than --end-time.
 error-invalid-pomodoro-id = '{ $value }' is not a valid Pomodoro ID. Pomodoro IDs are UUIDs.
+error-invalid-update-time = '{ $value }' is not a valid time. Use YYYY-MM-DDTHH:MM[:SS] or RFC 3339.
+error-pomodoro-not-found = No Pomodoro with the ID { $value } was found.
+error-update-time-range = The start time of a Pomodoro must be earlier than its end time.

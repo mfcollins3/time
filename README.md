@@ -179,6 +179,19 @@ cargo run -- pomodoro delete 0198f2a4-7b3c-7d5e-9a1b-2c3d4e5f6a7b
 The Pomodoro is deleted immediately, without a confirmation prompt. Deleting an
 ID that does not exist is not an error.
 
+To change when a recorded Pomodoro started or ended, pass its ID (a UUID, shown
+in the `ID` column of `pomodoro list`) and at least one of `--start-time` or
+`--end-time`:
+
+```bash
+cargo run -- pomodoro update 0198f2a4-7b3c-7d5e-9a1b-2c3d4e5f6a7b --end-time 2026-12-01T09:25
+```
+
+Times must include a time of day, either as a local date and time
+(`YYYY-MM-DDTHH:MM[:SS]`) or as an RFC 3339 timestamp; a date alone is not
+accepted. An end time cannot be removed, the start time must be earlier than the
+end time, and an unknown ID is an error.
+
 ### Where Naked Time stores data
 
 Each Pomodoro is recorded in a SQLite database at
