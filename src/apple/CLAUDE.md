@@ -116,6 +116,8 @@ apple/                                  Directory containing Naked Time apps for
 |   |   |-- Sources/                    Source code for the Naked Time application
 |   |   |   |-- MainScene.swift         Main scene for the Naked Time application
 |   |   |   |-- MainView.swift          Main Swift UI view that implements the Naked Time user experience
+|   |   |   |-- Pomodoro.swift          SwiftData model, schema versions, and container for the Pomodoro history
+|   |   |   |-- PomodoroStore.swift     Records Pomodoros and reconciles them with their alarms
 |   |   |   |-- TimeApp.swift           Main program for Naked Time and manages the application
 |   |   |-- Project.swift               Project-level Tuist manifest for the Naked Time application.
 |-- Tuist/                              Directory used by Tuist. Mainly stores Swift Package dependencies.
