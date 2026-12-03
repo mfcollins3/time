@@ -63,5 +63,7 @@ struct PomodoroLiveActivity: Widget {
             }
             .keylineTint(context.attributes.tintColor)
         }
+        // Also show the Live Activity in the Smart Stack on a paired Apple Watch.
+        .supplementalActivityFamilies([.small])
     }
 }

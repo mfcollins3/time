@@ -6,7 +6,7 @@ import Foundation
 // https://gist.github.com/niw/9d3a201b165495fd3ccde48e1b75a49c
 
 extension UUID {
-    static func v7() -> Self {
+    public static func v7() -> Self {
         let timestamp = Int(
             Date.now.timeIntervalSince1970 * 1000
         )

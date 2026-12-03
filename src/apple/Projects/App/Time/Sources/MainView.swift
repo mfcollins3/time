@@ -147,6 +147,7 @@ struct MainView: View {
                 alarmID = running.publicID
                 endDate = running.scheduledEndTime
             }
+            PhoneConnectivity.shared.publishRunning(running)
         } catch {
             print("Error updating the Pomodoro history: \(error)")
         }
@@ -165,6 +166,7 @@ struct MainView: View {
             alarmID = nil
             endDate = nil
         }
+        PhoneConnectivity.shared.publishRunning(nil)
     }
 
     private func startPomodoro() {
@@ -249,6 +251,7 @@ struct MainView: View {
             let pomodoro = try store.start(publicID: id, at: startTime)
             alarmID = id
             endDate = pomodoro.scheduledEndTime
+            PhoneConnectivity.shared.publishRunning(pomodoro)
         } catch {
             // Never run a Pomodoro that is not recorded.
             print("Error recording Pomodoro: \(error)")

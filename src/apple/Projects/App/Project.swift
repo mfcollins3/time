@@ -64,6 +64,7 @@ let project = Project(
                 .external(name: "FirebaseAnalyticsCore"),
                 .external(name: "FirebaseCrashlytics"),
                 .target(name: "TimeShare"),
+                .target(name: "TimeWatch"),
                 .target(name: "TimeWidgetExtension")
             ],
             settings: .settings(
@@ -88,12 +89,13 @@ let project = Project(
         .target(
             name: "TimeShare",
             destinations: [
+                .appleWatch,
                 .iPad,
                 .iPhone
             ],
             product: .framework,
             bundleId: "software.naked.time.share",
-            deploymentTargets: .iOS("27.0"),
+            deploymentTargets: .multiplatform(iOS: "27.0", watchOS: "27.0"),
             sources: [
                 "TimeShare/Sources/**"
             ],
@@ -105,6 +107,42 @@ let project = Project(
                         "gnu11",
                         "gnu++14"
                     ]
+                ],
+                configurations: [
+                    .debug(name: .debug),
+                    .release(name: .release)
+                ]
+            )
+        ),
+        .target(
+            name: "TimeWatch",
+            destinations: [
+                .appleWatch
+            ],
+            product: .app,
+            bundleId: "software.naked.time.watchkitapp",
+            deploymentTargets: .watchOS("27.0"),
+            infoPlist: .extendingDefault(with: [
+                "CFBundleDisplayName": "Naked Time",
+                "CFBundleIconName": "AppIcon",
+                "CFBundleShortVersionString": "$(MARKETING_VERSION)",
+                "CFBundleVersion": "$(CURRENT_PROJECT_VERSION)",
+                "WKApplication": true,
+                "WKCompanionAppBundleIdentifier": "software.naked.time",
+                "WKRunsIndependentlyOfCompanionApp": false
+            ]),
+            sources: [
+                "TimeWatch/Sources/**"
+            ],
+            resources: [
+                "TimeWatch/Resources/**"
+            ],
+            dependencies: [
+                .target(name: "TimeShare")
+            ],
+            settings: .settings(
+                base: [
+                    "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon"
                 ],
                 configurations: [
                     .debug(name: .debug),

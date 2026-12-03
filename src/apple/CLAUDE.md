@@ -104,6 +104,16 @@ base64 -i GoogleService-Info.plist | gh secret set GOOGLE_SERVICE_INFO_PLIST
 
 Run Fastlane locally with `bundle install` in this directory.
 
+## Apple Watch
+
+The watch app (`TimeWatch`) is embedded in the iOS app. watchOS has no AlarmKit,
+so a watch Pomodoro ends with a local notification. The watch store is an
+outbox: finished Pomodoros are sent with `WCSession.transferUserInfo`, which the
+system delivers when the iPhone can be reached, and each is deleted from the
+watch once the transfer completes. The iPhone ignores a `publicID` it already
+has. The iPhone publishes its running Pomodoro in the application context, and
+the Live Activity also appears in the watch Smart Stack (`.small` family).
+
 ## Directory layout
 
 ```plain
@@ -117,9 +127,16 @@ apple/                                  Directory containing Naked Time apps for
 |   |   |   |-- MainScene.swift         Main scene for the Naked Time application
 |   |   |   |-- MainView.swift          Main Swift UI view that implements the Naked Time user experience
 |   |   |   |-- PomodoroHistoryView.swift  Lists the finished Pomodoros, most recent first
-|   |   |   |-- Pomodoro.swift          SwiftData model, schema versions, and container for the Pomodoro history
-|   |   |   |-- PomodoroStore.swift     Records Pomodoros and reconciles them with their alarms
+|   |   |   |-- PhoneConnectivity.swift  Receives Pomodoros done on the watch and publishes the running one to it
+|   |   |   |-- PomodoroStore+Alarms.swift  Reconciles Pomodoros with their AlarmKit alarms
 |   |   |   |-- TimeApp.swift           Main program for Naked Time and manages the application
+|   |   |-- TimeShare/Sources/          Framework shared by iOS, the widget extension, and watchOS
+|   |   |   |-- Pomodoro.swift          SwiftData model, schema versions, and container for the Pomodoro history
+|   |   |   |-- PomodoroStore.swift     Records, cancels, settles, and receives Pomodoros
+|   |   |   |-- PomodoroTransfer.swift  Pomodoro as sent between the watch and the iPhone
+|   |   |-- TimeWatch/                  watchOS app that runs Pomodoros on the watch
+|   |   |   |-- Sources/WatchPomodoroTimer.swift  Times a Pomodoro with a local notification
+|   |   |   |-- Sources/WatchSync.swift  Sends finished Pomodoros to the iPhone and mirrors the iPhone's running one
 |   |   |-- Project.swift               Project-level Tuist manifest for the Naked Time application.
 |-- Tuist/                              Directory used by Tuist. Mainly stores Swift Package dependencies.
 |   |-- Package.swift                   Swift Package Manager manifest that list the dependencies for the Naked Time product
