@@ -10,6 +10,18 @@ import SwiftData
 struct PomodoroStore {
     let context: ModelContext
 
+    /// The finished Pomodoros (completed or cancelled), most recent first.
+    static var historyDescriptor: FetchDescriptor<Pomodoro> {
+        FetchDescriptor(
+            predicate: #Predicate { $0.endTime != nil || $0.isCancelled },
+            sortBy: [SortDescriptor(\.startTime, order: .reverse)]
+        )
+    }
+
+    func history() throws -> [Pomodoro] {
+        try context.fetch(Self.historyDescriptor)
+    }
+
     /// Records a new Pomodoro. Saving also makes its `persistentModelID`
     /// permanent.
     @discardableResult

@@ -29,6 +29,9 @@ enum PomodoroSchemaV1: VersionedSchema {
         /// Keeps a cancelled Pomodoro from later being taken as finished.
         var isCancelled = false
 
+        /// Whether the Pomodoro ran to its end.
+        var isCompleted: Bool { endTime != nil }
+
         /// When the Pomodoro finishes if it is not cancelled.
         var scheduledEndTime: Date { startTime.addingTimeInterval(Self.duration) }
 
