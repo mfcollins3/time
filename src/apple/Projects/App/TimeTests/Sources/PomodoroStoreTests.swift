@@ -6,6 +6,7 @@ import Foundation
 import SwiftData
 import Testing
 
+import TimeShare
 @testable import Time
 
 @MainActor
@@ -125,6 +126,153 @@ struct PomodoroStoreTests {
         #expect(running?.publicID == id)
         #expect(try onlyRecord().endTime == nil)
         #expect(try !onlyRecord().isCancelled)
+    }
+
+    // MARK: - Watch outbox and transfer
+
+    @Test func cancelSetsFlagAndKeepsEndTimeNil() throws {
+        let id = UUID.v7()
+        try store.start(publicID: id, at: start)
+        try store.cancel(publicID: id)
+
+        let record = try onlyRecord()
+        #expect(record.isCancelled)
+        #expect(record.endTime == nil)
+    }
+
+    @Test func cancelDoesNotUndoACompletedPomodoro() throws {
+        let id = UUID.v7()
+        try store.start(publicID: id, at: start)
+        try store.complete(publicID: id, at: early)
+        try store.cancel(publicID: id)
+
+        let record = try onlyRecord()
+        #expect(!record.isCancelled)
+        #expect(record.endTime == early)
+    }
+
+    @Test func settleExpiredCompletesAtScheduledEnd() throws {
+        try store.start(publicID: .v7(), at: start)
+
+        let running = try store.settleExpired(now: late)
+
+        #expect(running == nil)
+        #expect(try onlyRecord().endTime == scheduledEnd)
+    }
+
+    @Test func settleExpiredLeavesRunningPomodoroOpen() throws {
+        let id = UUID.v7()
+        try store.start(publicID: id, at: start)
+
+        let running = try store.settleExpired(now: early)
+
+        #expect(running?.publicID == id)
+        #expect(try onlyRecord().endTime == nil)
+        #expect(try !onlyRecord().isCancelled)
+    }
+
+    @Test func settleExpiredIgnoresCancelledPomodoro() throws {
+        let id = UUID.v7()
+        try store.start(publicID: id, at: start)
+        try store.cancel(publicID: id)
+
+        try store.settleExpired(now: late)
+
+        let record = try onlyRecord()
+        #expect(record.isCancelled)
+        #expect(record.endTime == nil)
+    }
+
+    @Test func receiveStoresCompletedPomodoro() throws {
+        let id = UUID.v7()
+        let transfer = PomodoroTransfer(publicID: id, startTime: start, endTime: scheduledEnd)
+
+        #expect(try store.receive(transfer))
+
+        let record = try onlyRecord()
+        #expect(record.publicID == id)
+        #expect(record.startTime == start)
+        #expect(record.endTime == scheduledEnd)
+        #expect(!record.isCancelled)
+    }
+
+    @Test func receiveStoresCancelledPomodoro() throws {
+        let transfer = PomodoroTransfer(publicID: .v7(), startTime: start, isCancelled: true)
+
+        try store.receive(transfer)
+
+        let record = try onlyRecord()
+        #expect(record.isCancelled)
+        #expect(record.endTime == nil)
+    }
+
+    @Test func receiveIgnoresDuplicate() throws {
+        let transfer = PomodoroTransfer(publicID: .v7(), startTime: start, endTime: scheduledEnd)
+
+        #expect(try store.receive(transfer))
+        #expect(try !store.receive(transfer))
+
+        #expect(try records().count == 1)
+    }
+
+    @Test func receiveDoesNotOverwriteExistingRecord() throws {
+        let id = UUID.v7()
+        try store.start(publicID: id, at: start)
+        try store.complete(publicID: id, at: early)
+
+        try store.receive(PomodoroTransfer(publicID: id, startTime: start, isCancelled: true))
+
+        let record = try onlyRecord()
+        #expect(record.endTime == early)
+        #expect(!record.isCancelled)
+    }
+
+    @Test func deleteRemovesOnlyThatPomodoro() throws {
+        let keep = UUID.v7()
+        let drop = UUID.v7()
+        try store.start(publicID: keep, at: start)
+        try store.start(publicID: drop, at: late)
+
+        try store.delete(publicID: drop)
+
+        #expect(try records().map(\.publicID) == [keep])
+    }
+
+    @Test func transferRoundTripsThroughUserInfo() throws {
+        let completed = PomodoroTransfer(publicID: .v7(), startTime: start, endTime: early)
+        let open = PomodoroTransfer(publicID: .v7(), startTime: start)
+        let cancelled = PomodoroTransfer(publicID: .v7(), startTime: start, isCancelled: true)
+
+        for transfer in [completed, open, cancelled] {
+            #expect(PomodoroTransfer(userInfo: transfer.userInfo) == transfer)
+        }
+    }
+
+    @Test func transferRejectsMalformedUserInfo() {
+        #expect(PomodoroTransfer(userInfo: [:]) == nil)
+        #expect(PomodoroTransfer(userInfo: ["publicID": "not a uuid", "startTime": start]) == nil)
+        #expect(PomodoroTransfer(userInfo: ["publicID": UUID.v7().uuidString]) == nil)
+    }
+
+    @Test func acknowledgementIdentifiesThePomodoro() {
+        let id = UUID.v7()
+        let ack = PomodoroTransfer.acknowledgement(of: id)
+
+        #expect(PomodoroTransfer.acknowledgedID(in: ack) == id)
+        // An acknowledgement is not a Pomodoro, and a Pomodoro is not an acknowledgement.
+        #expect(PomodoroTransfer(userInfo: ack) == nil)
+        let transfer = PomodoroTransfer(publicID: id, startTime: start)
+        #expect(PomodoroTransfer.acknowledgedID(in: transfer.userInfo) == nil)
+    }
+
+    @Test func transferCopiesARecord() throws {
+        let id = UUID.v7()
+        try store.start(publicID: id, at: start)
+        try store.complete(publicID: id, at: early)
+
+        let transfer = PomodoroTransfer(try onlyRecord())
+
+        #expect(transfer == PomodoroTransfer(publicID: id, startTime: start, endTime: early))
     }
 
     @Test func historyIsMostRecentFirst() throws {

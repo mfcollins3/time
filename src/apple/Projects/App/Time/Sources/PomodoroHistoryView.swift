@@ -2,6 +2,7 @@
 // Licensed under the Naked Time license. See LICENSE.md for details.
 
 import SwiftData
+import TimeShare
 import SwiftUI
 
 /// Lists the finished Pomodoros, most recent first.

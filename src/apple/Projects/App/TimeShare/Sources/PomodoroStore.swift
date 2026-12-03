@@ -1,0 +1,124 @@
+// Copyright 2026 Michael F. Collins, III
+// Licensed under the Naked Time license. See LICENSE.md for details.
+
+import Foundation
+import SwiftData
+
+/// Records Pomodoros in the history.
+@MainActor
+public struct PomodoroStore {
+    public let context: ModelContext
+
+    public init(context: ModelContext) {
+        self.context = context
+    }
+
+    /// The finished Pomodoros (completed or cancelled), most recent first.
+    public static var historyDescriptor: FetchDescriptor<Pomodoro> {
+        FetchDescriptor(
+            predicate: #Predicate { $0.endTime != nil || $0.isCancelled },
+            sortBy: [SortDescriptor(\.startTime, order: .reverse)]
+        )
+    }
+
+    public func history() throws -> [Pomodoro] {
+        try context.fetch(Self.historyDescriptor)
+    }
+
+    /// Records a new Pomodoro. Saving also makes its `persistentModelID`
+    /// permanent.
+    @discardableResult
+    public func start(publicID: UUID, at date: Date) throws -> Pomodoro {
+        let pomodoro = Pomodoro(publicID: publicID, startTime: date)
+        context.insert(pomodoro)
+        try context.save()
+        return pomodoro
+    }
+
+    /// Records that a Pomodoro was seen to finish at `date`. A Pomodoro seen
+    /// late finished at its scheduled end.
+    public func complete(publicID: UUID, at date: Date) throws {
+        guard let pomodoro = try pomodoro(publicID: publicID), pomodoro.endTime == nil else {
+            return
+        }
+
+        pomodoro.endTime = min(date, pomodoro.scheduledEndTime)
+        try context.save()
+    }
+
+    /// Records that a Pomodoro was cancelled. A Pomodoro that already finished
+    /// stays finished.
+    public func cancel(publicID: UUID) throws {
+        guard let pomodoro = try pomodoro(publicID: publicID),
+            pomodoro.endTime == nil, !pomodoro.isCancelled
+        else {
+            return
+        }
+
+        pomodoro.isCancelled = true
+        try context.save()
+    }
+
+    /// Settles the open Pomodoros by the clock alone, for a device with no
+    /// alarms to ask (the watch). One whose scheduled end has passed finished
+    /// then.
+    ///
+    /// - Returns: The Pomodoro that is still running, if any.
+    @discardableResult
+    public func settleExpired(now: Date) throws -> Pomodoro? {
+        let open = try context.fetch(
+            FetchDescriptor<Pomodoro>(
+                predicate: #Predicate { $0.endTime == nil && !$0.isCancelled },
+                sortBy: [SortDescriptor(\.startTime)]
+            )
+        )
+        var running: Pomodoro?
+
+        for pomodoro in open {
+            if now >= pomodoro.scheduledEndTime {
+                pomodoro.endTime = pomodoro.scheduledEndTime
+            } else {
+                running = pomodoro
+            }
+        }
+
+        try context.save()
+        return running
+    }
+
+    /// Stores a Pomodoro sent from another device. One whose `publicID` is
+    /// already stored is left as it is, so a transfer can safely arrive twice.
+    ///
+    /// - Returns: Whether a record was added.
+    @discardableResult
+    public func receive(_ transfer: PomodoroTransfer) throws -> Bool {
+        guard try pomodoro(publicID: transfer.publicID) == nil else {
+            return false
+        }
+
+        let pomodoro = Pomodoro(publicID: transfer.publicID, startTime: transfer.startTime)
+        pomodoro.endTime = transfer.endTime
+        pomodoro.isCancelled = transfer.isCancelled
+        context.insert(pomodoro)
+        try context.save()
+        return true
+    }
+
+    /// Removes a Pomodoro, such as one the watch has handed to the iPhone.
+    public func delete(publicID: UUID) throws {
+        guard let pomodoro = try pomodoro(publicID: publicID) else {
+            return
+        }
+
+        context.delete(pomodoro)
+        try context.save()
+    }
+
+    private func pomodoro(publicID: UUID) throws -> Pomodoro? {
+        var descriptor = FetchDescriptor<Pomodoro>(
+            predicate: #Predicate { $0.publicID == publicID }
+        )
+        descriptor.fetchLimit = 1
+        return try context.fetch(descriptor).first
+    }
+}

@@ -47,6 +47,13 @@ with SwiftUI, and supports versioned migrations.
 * The model is part of `PomodoroSchemaV1`, with a `SchemaMigrationPlan` for
   later versions.
 * The store is the app's default store. The widget extension cannot read it.
+* The model, `PomodoroStore`, and the container live in the multiplatform
+  `TimeShare` framework, which the iOS app, the widget extension, and the watch
+  app use. Only the AlarmKit reconciliation stays in the iOS app. See [Time watch
+  Pomodoros with local notifications](draft-time-watch-pomodoros-with-local-notifications.md)
+  and [Move watch Pomodoros to the iPhone with
+  WatchConnectivity](draft-move-watch-pomodoros-to-iphone-with-watchconnectivity.md),
+  which extend this ADR to watchOS.
 * The record is inserted when the alarm is scheduled. If it cannot be saved, the
   alarm is cancelled. If the store cannot be opened, the app stops.
 
