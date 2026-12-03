@@ -15,6 +15,7 @@ use comfy_table::presets::NOTHING;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, civil};
 use serde::Serialize;
+use uuid::Uuid;
 
 use crate::db::{self, ListQuery, Pomodoro};
 use crate::i18n::fl;
@@ -74,6 +75,24 @@ pub fn start() -> Result<(), Box<dyn Error>> {
         }
         Outcome::Ended => {}
     }
+    Ok(())
+}
+
+#[derive(Args)]
+pub struct DeleteArgs {
+    /// ID of the Pomodoro to delete.
+    #[arg(value_parser = parse_pomodoro_id)]
+    pub id: Uuid,
+}
+
+/// Parses a Pomodoro ID, which is a UUID.
+pub fn parse_pomodoro_id(input: &str) -> Result<Uuid, String> {
+    Uuid::parse_str(input.trim()).map_err(|_| fl!("error-invalid-pomodoro-id", value = input))
+}
+
+/// Deletes a Pomodoro. Deleting an ID that does not exist is not an error.
+pub fn delete(args: DeleteArgs) -> Result<(), Box<dyn Error>> {
+    db::Database::open_default()?.delete_pomodoro(&args.id)?;
     Ok(())
 }
 
@@ -433,6 +452,20 @@ fn render_table(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parses_pomodoro_ids_case_insensitively() {
+        let id = "0198f2a4-7b3c-7d5e-9a1b-2c3d4e5f6a7b";
+        let lower = parse_pomodoro_id(id).unwrap();
+        assert_eq!(lower.to_string(), id);
+        assert_eq!(parse_pomodoro_id(&id.to_uppercase()).unwrap(), lower);
+    }
+
+    #[test]
+    fn rejects_invalid_pomodoro_ids() {
+        assert!(parse_pomodoro_id("abc").is_err());
+        assert!(parse_pomodoro_id("").is_err());
+    }
 
     #[test]
     fn classifies_answers() {

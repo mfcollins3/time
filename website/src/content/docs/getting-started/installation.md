@@ -80,4 +80,14 @@ on when a Pomodoro started and accept a date (`2026-12-01`), a local date and
 time (`2026-12-01T09:30`), or an RFC 3339 timestamp. A date-only `--end-time`
 includes that whole day.
 
+Delete a recorded Pomodoro by its ID (a UUID, shown in the `ID` column of
+`pomodoro list`):
+
+```sh
+naked-time pomodoro delete 0198f2a4-7b3c-7d5e-9a1b-2c3d4e5f6a7b
+```
+
+The Pomodoro is deleted immediately, without a confirmation prompt. Deleting an
+ID that does not exist is not an error.
+
 Run `naked-time --help` to see all available commands.

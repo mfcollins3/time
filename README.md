@@ -169,6 +169,16 @@ stored UTC timestamps. `--start-time` and `--end-time` filter on when the
 Pomodoro started and accept a date, a local date and time, or an RFC 3339
 timestamp. A date-only `--end-time` includes that whole day.
 
+To delete a recorded Pomodoro, pass its ID (a UUID, shown in the `ID` column of
+`pomodoro list`):
+
+```bash
+cargo run -- pomodoro delete 0198f2a4-7b3c-7d5e-9a1b-2c3d4e5f6a7b
+```
+
+The Pomodoro is deleted immediately, without a confirmation prompt. Deleting an
+ID that does not exist is not an error.
+
 ### Where Naked Time stores data
 
 Each Pomodoro is recorded in a SQLite database at
