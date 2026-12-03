@@ -12,7 +12,7 @@ use clap::{
     Arg, ArgAction, Command as ClapCommand, CommandFactory, FromArgMatches, Parser, Subcommand,
 };
 
-use crate::commands::pomodoro::POMODORO_SECONDS;
+use crate::commands::pomodoro::{ListArgs, POMODORO_SECONDS};
 use crate::i18n::fl;
 
 // User-facing text is not set here. It is applied from the localized
@@ -33,6 +33,7 @@ enum Command {
 #[derive(Subcommand)]
 enum PomodoroCommand {
     Start,
+    List(ListArgs),
 }
 
 /// Builds the command line definition with all text localized, including
@@ -49,6 +50,7 @@ fn localize(cmd: ClapCommand, root: bool) -> ClapCommand {
             let minutes: u64 = POMODORO_SECONDS / 60;
             Some(fl!("cmd-pomodoro-start-about", minutes = minutes))
         }
+        "list" => Some(fl!("cmd-pomodoro-list-about")),
         _ => None,
     };
 
@@ -81,6 +83,25 @@ fn localize(cmd: ClapCommand, root: bool) -> ClapCommand {
     if let Some(about) = about {
         cmd = cmd.about(about);
     }
+    if cmd.get_name() == "list" {
+        cmd = cmd
+            .mut_arg("format", |a| {
+                a.help(fl!("arg-format-help"))
+                    .value_name(fl!("arg-format-placeholder"))
+            })
+            .mut_arg("limit", |a| {
+                a.help(fl!("arg-limit-help"))
+                    .value_name(fl!("arg-limit-placeholder"))
+            })
+            .mut_arg("start_time", |a| {
+                a.help(fl!("arg-start-time-help"))
+                    .value_name(fl!("arg-time-placeholder"))
+            })
+            .mut_arg("end_time", |a| {
+                a.help(fl!("arg-end-time-help"))
+                    .value_name(fl!("arg-time-placeholder"))
+            });
+    }
     if root {
         cmd = cmd.disable_version_flag(true).arg(
             Arg::new("version")
@@ -103,6 +124,7 @@ fn main() -> ExitCode {
     let cli = Cli::from_arg_matches(&matches).unwrap_or_else(|e| e.exit());
     let result = match cli.command {
         Command::Pomodoro(PomodoroCommand::Start) => commands::pomodoro::start(),
+        Command::Pomodoro(PomodoroCommand::List(args)) => commands::pomodoro::list(args),
     };
 
     match result {
@@ -150,5 +172,44 @@ mod tests {
             "{text}"
         );
         assert!(text.contains("Print help"), "{text}");
+    }
+
+    #[test]
+    fn list_help_is_localized() {
+        let text = help(&["naked-time", "pomodoro", "list", "--help"]);
+        assert!(text.contains("most recent first"), "{text}");
+        assert!(text.contains("--start-time <TIME>"), "{text}");
+        assert!(text.contains("--format <FORMAT>"), "{text}");
+    }
+
+    #[test]
+    fn list_arguments_parse_and_validate() {
+        let parse = |args: &[&str]| localized_command().try_get_matches_from(args);
+        assert!(
+            parse(&[
+                "naked-time",
+                "pomodoro",
+                "list",
+                "--format",
+                "csv",
+                "--limit",
+                "5",
+                "--start-time",
+                "2026-12-01"
+            ])
+            .is_ok()
+        );
+        assert!(parse(&["naked-time", "pomodoro", "list", "--format", "xml"]).is_err());
+        assert!(parse(&["naked-time", "pomodoro", "list", "--limit", "0"]).is_err());
+        assert!(
+            parse(&[
+                "naked-time",
+                "pomodoro",
+                "list",
+                "--start-time",
+                "yesterday"
+            ])
+            .is_err()
+        );
     }
 }

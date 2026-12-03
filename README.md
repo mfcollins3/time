@@ -156,6 +156,19 @@ This command will run Naked Time (the `naked-time` binary) with the
 `pomodoro start` command and will begin to record a Pomodoro. When the
 Pomodoro is complete, an alarm will play.
 
+To see the Pomodoros you have recorded, most recent first:
+
+```bash
+cargo run -- pomodoro list                    # table (default)
+cargo run -- pomodoro list --format csv       # or json
+cargo run -- pomodoro list --limit 10 --start-time 2026-12-01 --end-time 2026-12-07
+```
+
+The table shows times in your local time zone. CSV and JSON output keep the
+stored UTC timestamps. `--start-time` and `--end-time` filter on when the
+Pomodoro started and accept a date, a local date and time, or an RFC 3339
+timestamp. A date-only `--end-time` includes that whole day.
+
 ### Where Naked Time stores data
 
 Each Pomodoro is recorded in a SQLite database at

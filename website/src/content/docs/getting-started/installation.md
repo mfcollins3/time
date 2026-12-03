@@ -66,4 +66,18 @@ Start a Pomodoro with:
 naked-time pomodoro start
 ```
 
+List the Pomodoros you have recorded, most recent first:
+
+```sh
+naked-time pomodoro list
+naked-time pomodoro list --format json --limit 10
+naked-time pomodoro list --start-time 2026-12-01 --end-time 2026-12-07
+```
+
+The table shows local times. `--format` accepts `table` (the default), `csv`, or
+`json`; CSV and JSON use UTC timestamps. `--start-time` and `--end-time` filter
+on when a Pomodoro started and accept a date (`2026-12-01`), a local date and
+time (`2026-12-01T09:30`), or an RFC 3339 timestamp. A date-only `--end-time`
+includes that whole day.
+
 Run `naked-time --help` to see all available commands.

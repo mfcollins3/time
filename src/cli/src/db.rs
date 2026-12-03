@@ -8,6 +8,7 @@ use std::fs;
 use std::path::Path;
 use std::time::Duration;
 
+use jiff::Timestamp;
 use rusqlite::Connection;
 use uuid::Uuid;
 
@@ -29,7 +30,39 @@ const MIGRATIONS: &[&str] = &[
          start_time  TEXT NOT NULL,
          end_time    TEXT
      )",
+    // 2: Listing Pomodoros filters and sorts by start time.
+    "CREATE INDEX pomodoros_start_time ON pomodoros (start_time)",
 ];
+
+/// A recorded Pomodoro. Times are the stored UTC ISO-8601 text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pomodoro {
+    pub public_id: String,
+    pub start_time: String,
+    /// `None` if the Pomodoro was cancelled or the program was terminated.
+    pub end_time: Option<String>,
+}
+
+impl Pomodoro {
+    pub fn is_completed(&self) -> bool {
+        self.end_time.is_some()
+    }
+}
+
+/// Filters for [`Database::list_pomodoros`]. `since` is inclusive and `until`
+/// is exclusive; both compare against the Pomodoro's start time.
+#[derive(Debug, Default, Clone)]
+pub struct ListQuery {
+    pub since: Option<Timestamp>,
+    pub until: Option<Timestamp>,
+    pub limit: Option<u32>,
+}
+
+/// Formats `ts` like the timestamps stored in the database so that text
+/// comparison is chronological.
+fn to_stored(ts: Timestamp) -> String {
+    ts.strftime("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()
+}
 
 pub struct Database {
     conn: Connection,
@@ -62,6 +95,31 @@ impl Database {
             [Uuid::now_v7().to_string()],
         )?;
         Ok(self.conn.last_insert_rowid())
+    }
+
+    /// Returns Pomodoros matching `query`, most recent first.
+    pub fn list_pomodoros(&self, query: &ListQuery) -> rusqlite::Result<Vec<Pomodoro>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT public_id, start_time, end_time FROM pomodoros
+             WHERE (?1 IS NULL OR start_time >= ?1) AND (?2 IS NULL OR start_time < ?2)
+             ORDER BY start_time DESC, id DESC
+             LIMIT ?3",
+        )?;
+        let rows = stmt.query_map(
+            rusqlite::params![
+                query.since.map(to_stored),
+                query.until.map(to_stored),
+                query.limit.map_or(-1, i64::from),
+            ],
+            |r| {
+                Ok(Pomodoro {
+                    public_id: r.get(0)?,
+                    start_time: r.get(1)?,
+                    end_time: r.get(2)?,
+                })
+            },
+        )?;
+        rows.collect()
     }
 
     /// Records that the Pomodoro `id` finished now.
@@ -169,5 +227,85 @@ mod tests {
         let b = db.start_pomodoro().unwrap();
         assert!(b > a);
         assert_ne!(row(&db, a).0, row(&db, b).0);
+    }
+
+    fn insert(db: &Database, start: &str, end: Option<&str>) {
+        db.conn
+            .execute(
+                "INSERT INTO pomodoros (public_id, start_time, end_time) VALUES (?1, ?2, ?3)",
+                rusqlite::params![Uuid::now_v7().to_string(), start, end],
+            )
+            .unwrap();
+    }
+
+    fn starts(list: Vec<Pomodoro>) -> Vec<String> {
+        list.into_iter().map(|p| p.start_time).collect()
+    }
+
+    fn seeded() -> Database {
+        let db = memory();
+        insert(
+            &db,
+            "2026-12-01T09:00:00.000Z",
+            Some("2026-12-01T09:25:00.000Z"),
+        );
+        insert(&db, "2026-12-03T09:00:00.000Z", None);
+        insert(
+            &db,
+            "2026-12-02T09:00:00.000Z",
+            Some("2026-12-02T09:25:00.000Z"),
+        );
+        db
+    }
+
+    #[test]
+    fn list_is_newest_first_and_keeps_incomplete() {
+        let list = seeded().list_pomodoros(&ListQuery::default()).unwrap();
+        assert_eq!(
+            starts(list.clone()),
+            [
+                "2026-12-03T09:00:00.000Z",
+                "2026-12-02T09:00:00.000Z",
+                "2026-12-01T09:00:00.000Z"
+            ]
+        );
+        assert!(!list[0].is_completed());
+        assert!(list[1].is_completed());
+    }
+
+    #[test]
+    fn list_honours_limit() {
+        let q = ListQuery {
+            limit: Some(2),
+            ..Default::default()
+        };
+        let list = seeded().list_pomodoros(&q).unwrap();
+        assert_eq!(
+            starts(list),
+            ["2026-12-03T09:00:00.000Z", "2026-12-02T09:00:00.000Z"]
+        );
+    }
+
+    #[test]
+    fn list_since_is_inclusive_and_until_is_exclusive() {
+        let db = seeded();
+        let t = |s: &str| Some(s.parse::<Timestamp>().unwrap());
+        let q = ListQuery {
+            since: t("2026-12-02T09:00:00Z"),
+            until: t("2026-12-03T09:00:00Z"),
+            limit: None,
+        };
+        assert_eq!(
+            starts(db.list_pomodoros(&q).unwrap()),
+            ["2026-12-02T09:00:00.000Z"]
+        );
+        let q = ListQuery {
+            since: t("2026-12-02T09:00:00.001Z"),
+            ..Default::default()
+        };
+        assert_eq!(
+            starts(db.list_pomodoros(&q).unwrap()),
+            ["2026-12-03T09:00:00.000Z"]
+        );
     }
 }
