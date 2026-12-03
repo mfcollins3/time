@@ -12,7 +12,7 @@ use clap::{
     Arg, ArgAction, Command as ClapCommand, CommandFactory, FromArgMatches, Parser, Subcommand,
 };
 
-use crate::commands::pomodoro::{ListArgs, POMODORO_SECONDS};
+use crate::commands::pomodoro::{DeleteArgs, ListArgs, POMODORO_SECONDS};
 use crate::i18n::fl;
 
 // User-facing text is not set here. It is applied from the localized
@@ -34,6 +34,7 @@ enum Command {
 enum PomodoroCommand {
     Start,
     List(ListArgs),
+    Delete(DeleteArgs),
 }
 
 /// Builds the command line definition with all text localized, including
@@ -51,6 +52,7 @@ fn localize(cmd: ClapCommand, root: bool) -> ClapCommand {
             Some(fl!("cmd-pomodoro-start-about", minutes = minutes))
         }
         "list" => Some(fl!("cmd-pomodoro-list-about")),
+        "delete" => Some(fl!("cmd-pomodoro-delete-about")),
         _ => None,
     };
 
@@ -102,6 +104,12 @@ fn localize(cmd: ClapCommand, root: bool) -> ClapCommand {
                     .value_name(fl!("arg-time-placeholder"))
             });
     }
+    if cmd.get_name() == "delete" {
+        cmd = cmd.mut_arg("id", |a| {
+            a.help(fl!("arg-pomodoro-id-help"))
+                .value_name(fl!("arg-pomodoro-id-placeholder"))
+        });
+    }
     if root {
         cmd = cmd.disable_version_flag(true).arg(
             Arg::new("version")
@@ -125,6 +133,7 @@ fn main() -> ExitCode {
     let result = match cli.command {
         Command::Pomodoro(PomodoroCommand::Start) => commands::pomodoro::start(),
         Command::Pomodoro(PomodoroCommand::List(args)) => commands::pomodoro::list(args),
+        Command::Pomodoro(PomodoroCommand::Delete(args)) => commands::pomodoro::delete(args),
     };
 
     match result {
@@ -211,5 +220,28 @@ mod tests {
             ])
             .is_err()
         );
+    }
+
+    #[test]
+    fn delete_help_is_localized() {
+        let text = help(&["naked-time", "pomodoro", "delete", "--help"]);
+        assert!(text.contains("Delete a recorded Pomodoro"), "{text}");
+        assert!(text.contains("<ID>"), "{text}");
+    }
+
+    #[test]
+    fn delete_arguments_parse_and_validate() {
+        let parse = |args: &[&str]| localized_command().try_get_matches_from(args);
+        assert!(
+            parse(&[
+                "naked-time",
+                "pomodoro",
+                "delete",
+                "0198f2a4-7b3c-7d5e-9a1b-2c3d4e5f6a7b"
+            ])
+            .is_ok()
+        );
+        assert!(parse(&["naked-time", "pomodoro", "delete"]).is_err());
+        assert!(parse(&["naked-time", "pomodoro", "delete", "nope"]).is_err());
     }
 }

@@ -122,6 +122,16 @@ impl Database {
         rows.collect()
     }
 
+    /// Deletes the Pomodoro with the public ID `public_id`. Returns whether a
+    /// Pomodoro was deleted; an unknown ID is not an error.
+    pub fn delete_pomodoro(&self, public_id: &Uuid) -> rusqlite::Result<bool> {
+        let deleted = self.conn.execute(
+            "DELETE FROM pomodoros WHERE public_id = ?1",
+            [public_id.to_string()],
+        )?;
+        Ok(deleted > 0)
+    }
+
     /// Records that the Pomodoro `id` finished now.
     pub fn complete_pomodoro(&self, id: i64) -> rusqlite::Result<()> {
         self.conn.execute(
@@ -218,6 +228,39 @@ mod tests {
         let end = end.expect("end_time should be set");
         assert!(is_timestamp(&end), "bad timestamp: {end}");
         assert!(end >= start);
+    }
+
+    fn public_id(db: &Database, id: i64) -> Uuid {
+        Uuid::parse_str(&row(db, id).0).unwrap()
+    }
+
+    #[test]
+    fn delete_pomodoro_removes_only_the_match() {
+        let db = memory();
+        let a = db.start_pomodoro().unwrap();
+        let b = db.start_pomodoro().unwrap();
+        assert!(db.delete_pomodoro(&public_id(&db, a)).unwrap());
+        let remaining: Vec<i64> = db
+            .conn
+            .prepare("SELECT id FROM pomodoros")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(remaining, [b]);
+    }
+
+    #[test]
+    fn delete_pomodoro_with_unknown_id_is_a_no_op() {
+        let db = memory();
+        db.start_pomodoro().unwrap();
+        assert!(!db.delete_pomodoro(&Uuid::now_v7()).unwrap());
+        let count: i64 = db
+            .conn
+            .query_row("SELECT COUNT(*) FROM pomodoros", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(count, 1);
     }
 
     #[test]
