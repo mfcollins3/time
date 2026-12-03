@@ -192,6 +192,20 @@ Times must include a time of day, either as a local date and time
 accepted. An end time cannot be removed, the start time must be earlier than the
 end time, and an unknown ID is an error.
 
+To record a completed Pomodoro that you did some other way, give its
+`--start-time` and `--end-time` (both are required):
+
+```bash
+cargo run -- pomodoro add --start-time 2026-12-01T09:00 --end-time 2026-12-01T09:25
+```
+
+Times must include a time of day, either as a local date and time
+(`YYYY-MM-DDTHH:MM[:SS]`) or as an RFC 3339 timestamp; a date alone is not
+accepted, and the start time must be earlier than the end time. A new UUIDv7 ID
+is generated for the Pomodoro unless you supply one with `--id`; it is an error
+to reuse the ID of a recorded Pomodoro. The recorded Pomodoro is shown as a
+table, or as CSV or JSON with `--format csv` or `--format json`.
+
 ### Where Naked Time stores data
 
 Each Pomodoro is recorded in a SQLite database at

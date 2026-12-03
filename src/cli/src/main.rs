@@ -12,7 +12,7 @@ use clap::{
     Arg, ArgAction, Command as ClapCommand, CommandFactory, FromArgMatches, Parser, Subcommand,
 };
 
-use crate::commands::pomodoro::{DeleteArgs, ListArgs, POMODORO_SECONDS, UpdateArgs};
+use crate::commands::pomodoro::{AddArgs, DeleteArgs, ListArgs, POMODORO_SECONDS, UpdateArgs};
 use crate::i18n::fl;
 
 // User-facing text is not set here. It is applied from the localized
@@ -36,6 +36,7 @@ enum PomodoroCommand {
     List(ListArgs),
     Delete(DeleteArgs),
     Update(UpdateArgs),
+    Add(AddArgs),
 }
 
 /// Builds the command line definition with all text localized, including
@@ -55,6 +56,7 @@ fn localize(cmd: ClapCommand, root: bool) -> ClapCommand {
         "list" => Some(fl!("cmd-pomodoro-list-about")),
         "delete" => Some(fl!("cmd-pomodoro-delete-about")),
         "update" => Some(fl!("cmd-pomodoro-update-about")),
+        "add" => Some(fl!("cmd-pomodoro-add-about")),
         _ => None,
     };
 
@@ -127,6 +129,25 @@ fn localize(cmd: ClapCommand, root: bool) -> ClapCommand {
                     .value_name(fl!("arg-time-placeholder"))
             });
     }
+    if cmd.get_name() == "add" {
+        cmd = cmd
+            .mut_arg("format", |a| {
+                a.help(fl!("arg-format-help"))
+                    .value_name(fl!("arg-format-placeholder"))
+            })
+            .mut_arg("start_time", |a| {
+                a.help(fl!("arg-add-start-time-help"))
+                    .value_name(fl!("arg-time-placeholder"))
+            })
+            .mut_arg("end_time", |a| {
+                a.help(fl!("arg-add-end-time-help"))
+                    .value_name(fl!("arg-time-placeholder"))
+            })
+            .mut_arg("id", |a| {
+                a.help(fl!("arg-add-pomodoro-id-help"))
+                    .value_name(fl!("arg-pomodoro-id-placeholder"))
+            });
+    }
     if root {
         cmd = cmd.disable_version_flag(true).arg(
             Arg::new("version")
@@ -152,6 +173,7 @@ fn main() -> ExitCode {
         Command::Pomodoro(PomodoroCommand::List(args)) => commands::pomodoro::list(args),
         Command::Pomodoro(PomodoroCommand::Delete(args)) => commands::pomodoro::delete(args),
         Command::Pomodoro(PomodoroCommand::Update(args)) => commands::pomodoro::update(args),
+        Command::Pomodoro(PomodoroCommand::Add(args)) => commands::pomodoro::add(args),
     };
 
     match result {
@@ -238,6 +260,47 @@ mod tests {
             ])
             .is_err()
         );
+    }
+
+    #[test]
+    fn add_help_is_localized() {
+        let text = help(&["naked-time", "pomodoro", "add", "--help"]);
+        assert!(text.contains("Record a completed Pomodoro"), "{text}");
+        assert!(text.contains("--start-time <TIME>"), "{text}");
+        assert!(text.contains("--end-time <TIME>"), "{text}");
+        assert!(text.contains("--id <ID>"), "{text}");
+        assert!(text.contains("--format <FORMAT>"), "{text}");
+    }
+
+    #[test]
+    fn add_arguments_parse_and_validate() {
+        let parse = |extra: &[&str]| {
+            let mut args = vec!["naked-time", "pomodoro", "add"];
+            args.extend_from_slice(extra);
+            localized_command().try_get_matches_from(args)
+        };
+        let start = ["--start-time", "2026-12-01T09:00"];
+        let end = ["--end-time", "2026-12-01T09:25"];
+        let both = [start, end].concat();
+        assert!(parse(&both).is_ok());
+        assert!(parse(&[&both[..], &["--format", "json"]].concat()).is_ok());
+        assert!(
+            parse(&[&both[..], &["--id", "0198f2a4-7b3c-7d5e-9a1b-2c3d4e5f6a7b"]].concat()).is_ok()
+        );
+        assert!(parse(&start).is_err());
+        assert!(parse(&end).is_err());
+        assert!(parse(&[]).is_err());
+        assert!(
+            parse(&[
+                "--start-time",
+                "2026-12-01",
+                "--end-time",
+                "2026-12-01T09:25"
+            ])
+            .is_err()
+        );
+        assert!(parse(&[&both[..], &["--id", "nope"]].concat()).is_err());
+        assert!(parse(&[&both[..], &["--format", "xml"]].concat()).is_err());
     }
 
     #[test]

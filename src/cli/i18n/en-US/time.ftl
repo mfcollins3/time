@@ -18,6 +18,7 @@ cmd-pomodoro-start-about = Start a { $minutes }-minute Pomodoro and record it
 cmd-pomodoro-list-about = List recorded Pomodoros, most recent first
 cmd-pomodoro-delete-about = Delete a recorded Pomodoro
 cmd-pomodoro-update-about = Change the start or end time of a recorded Pomodoro
+cmd-pomodoro-add-about = Record a completed Pomodoro that was done outside Naked Time
 
 ## Arguments
 arg-format-help = Output format: table, csv, or json (default: table)
@@ -32,6 +33,9 @@ arg-pomodoro-id-placeholder = ID
 arg-update-pomodoro-id-help = ID (UUID) of the Pomodoro to update
 arg-update-start-time-help = New start time (YYYY-MM-DDTHH:MM[:SS] or RFC 3339)
 arg-update-end-time-help = New end time (YYYY-MM-DDTHH:MM[:SS] or RFC 3339)
+arg-add-start-time-help = When the Pomodoro started (YYYY-MM-DDTHH:MM[:SS] or RFC 3339)
+arg-add-end-time-help = When the Pomodoro ended (YYYY-MM-DDTHH:MM[:SS] or RFC 3339)
+arg-add-pomodoro-id-help = ID (UUID) for the Pomodoro; a new UUIDv7 is generated if omitted
 
 ## Pomodoro
 pomodoro-end-prompt = A Pomodoro is in progress. End it? (y/N)
@@ -54,3 +58,5 @@ error-invalid-pomodoro-id = '{ $value }' is not a valid Pomodoro ID. Pomodoro ID
 error-invalid-update-time = '{ $value }' is not a valid time. Use YYYY-MM-DDTHH:MM[:SS] or RFC 3339.
 error-pomodoro-not-found = No Pomodoro with the ID { $value } was found.
 error-update-time-range = The start time of a Pomodoro must be earlier than its end time.
+error-add-time-range = The start time of a Pomodoro must be earlier than its end time.
+error-pomodoro-id-exists = A Pomodoro with the ID { $value } already exists.
