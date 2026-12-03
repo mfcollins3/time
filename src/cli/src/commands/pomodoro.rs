@@ -9,7 +9,14 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use crate::db;
+use clap::{Args, ValueEnum};
+use comfy_table::Table;
+use comfy_table::presets::NOTHING;
+use jiff::tz::TimeZone;
+use jiff::{Timestamp, civil};
+use serde::Serialize;
+
+use crate::db::{self, ListQuery, Pomodoro};
 use crate::i18n::fl;
 
 pub(crate) const POMODORO_SECONDS: u64 = 25 * 60;
@@ -208,6 +215,221 @@ fn play_alarm() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// How `pomodoro list` prints its results.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+pub enum OutputFormat {
+    Table,
+    Csv,
+    Json,
+}
+
+/// A date or time given on the command line.
+#[derive(Clone, Debug, PartialEq)]
+pub enum TimeArg {
+    /// A full timestamp with an offset or `Z`.
+    Instant(Timestamp),
+    /// A date and time in the user's local time zone.
+    Local(civil::DateTime),
+    /// A whole day in the user's local time zone.
+    Date(civil::Date),
+}
+
+/// Which end of a range a [`TimeArg`] is used for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Bound {
+    Start,
+    End,
+}
+
+impl TimeArg {
+    /// Converts to an instant. A date alone means the start of that day, or
+    /// for the end of a range, the start of the next day so the whole day is
+    /// included.
+    pub fn resolve(&self, tz: &TimeZone, bound: Bound) -> Result<Timestamp, jiff::Error> {
+        match self {
+            TimeArg::Instant(ts) => Ok(*ts),
+            TimeArg::Local(dt) => Ok(tz.to_zoned_datetime(*dt)?.timestamp()),
+            TimeArg::Date(date) => {
+                let day = if bound == Bound::End {
+                    date.tomorrow()?
+                } else {
+                    *date
+                };
+                Ok(tz.to_zoned_datetime(day.at(0, 0, 0, 0))?.timestamp())
+            }
+        }
+    }
+}
+
+/// Parses `YYYY-MM-DD`, `YYYY-MM-DD[T ]HH:MM[:SS]`, or an RFC 3339 timestamp.
+pub fn parse_time_arg(input: &str) -> Result<TimeArg, String> {
+    let text = input.trim();
+    let invalid = || fl!("error-invalid-time", value = input);
+    if !text.contains(['T', 't', ' ']) {
+        return text.parse().map(TimeArg::Date).map_err(|_| invalid());
+    }
+    if let Ok(ts) = text.parse::<Timestamp>() {
+        return Ok(TimeArg::Instant(ts));
+    }
+    let normalized = text.replacen(' ', "T", 1);
+    normalized
+        .parse()
+        .map(TimeArg::Local)
+        .map_err(|_| invalid())
+}
+
+#[derive(Args)]
+pub struct ListArgs {
+    /// Output format.
+    #[arg(
+        short,
+        long,
+        value_enum,
+        default_value_t = OutputFormat::Table,
+        hide_possible_values = true,
+        hide_default_value = true
+    )]
+    pub format: OutputFormat,
+    /// Show at most this many Pomodoros.
+    #[arg(short = 'n', long, value_parser = clap::value_parser!(u32).range(1..))]
+    pub limit: Option<u32>,
+    /// Only show Pomodoros started at or after this time.
+    #[arg(long, value_parser = parse_time_arg)]
+    pub start_time: Option<TimeArg>,
+    /// Only show Pomodoros started before this time.
+    #[arg(long, value_parser = parse_time_arg)]
+    pub end_time: Option<TimeArg>,
+}
+
+/// Prints recorded Pomodoros, most recent first.
+pub fn list(args: ListArgs) -> Result<(), Box<dyn Error>> {
+    let tz = TimeZone::system();
+    let since = args
+        .start_time
+        .map(|t| t.resolve(&tz, Bound::Start))
+        .transpose()?;
+    let until = args
+        .end_time
+        .map(|t| t.resolve(&tz, Bound::End))
+        .transpose()?;
+    if let (Some(since), Some(until)) = (since, until)
+        && since >= until
+    {
+        return Err(fl!("error-time-range").into());
+    }
+
+    let database = db::Database::open_default()?;
+    let pomodoros = database.list_pomodoros(&ListQuery {
+        since,
+        until,
+        limit: args.limit,
+    })?;
+    render(&pomodoros, args.format, &tz, &mut stdout().lock())
+}
+
+/// The fixed, unlocalized shape of a Pomodoro in CSV and JSON output.
+#[derive(Serialize)]
+struct Row<'a> {
+    id: &'a str,
+    start_time: &'a str,
+    end_time: Option<&'a str>,
+    status: &'static str,
+}
+
+impl<'a> From<&'a Pomodoro> for Row<'a> {
+    fn from(p: &'a Pomodoro) -> Self {
+        Row {
+            id: &p.public_id,
+            start_time: &p.start_time,
+            end_time: p.end_time.as_deref(),
+            status: if p.is_completed() {
+                "completed"
+            } else {
+                "incomplete"
+            },
+        }
+    }
+}
+
+fn render(
+    pomodoros: &[Pomodoro],
+    format: OutputFormat,
+    tz: &TimeZone,
+    out: &mut impl Write,
+) -> Result<(), Box<dyn Error>> {
+    match format {
+        OutputFormat::Table => render_table(pomodoros, tz, out),
+        OutputFormat::Csv => {
+            let mut writer = csv::Writer::from_writer(out);
+            writer.write_record(["id", "start_time", "end_time", "status"])?;
+            for row in pomodoros.iter().map(Row::from) {
+                writer.write_record([
+                    row.id,
+                    row.start_time,
+                    row.end_time.unwrap_or(""),
+                    row.status,
+                ])?;
+            }
+            writer.flush()?;
+            Ok(())
+        }
+        OutputFormat::Json => {
+            let rows: Vec<Row> = pomodoros.iter().map(Row::from).collect();
+            serde_json::to_writer_pretty(&mut *out, &rows)?;
+            writeln!(out)?;
+            Ok(())
+        }
+    }
+}
+
+/// Formats a stored UTC timestamp in `tz`, or returns it unchanged if it
+/// cannot be parsed.
+fn local_time(stored: &str, tz: &TimeZone) -> String {
+    stored
+        .parse::<Timestamp>()
+        .map(|ts| {
+            ts.to_zoned_datetime(tz.clone())
+                .strftime("%Y-%m-%d %H:%M:%S")
+                .to_string()
+        })
+        .unwrap_or_else(|_| stored.to_string())
+}
+
+fn render_table(
+    pomodoros: &[Pomodoro],
+    tz: &TimeZone,
+    out: &mut impl Write,
+) -> Result<(), Box<dyn Error>> {
+    if pomodoros.is_empty() {
+        writeln!(out, "{}", fl!("pomodoro-list-empty"))?;
+        return Ok(());
+    }
+    let mut table = Table::new();
+    table.load_style(NOTHING);
+    table.set_header([
+        fl!("pomodoro-list-header-id"),
+        fl!("pomodoro-list-header-start"),
+        fl!("pomodoro-list-header-end"),
+        fl!("pomodoro-list-header-status"),
+    ]);
+    for p in pomodoros {
+        table.add_row([
+            p.public_id.clone(),
+            local_time(&p.start_time, tz),
+            p.end_time
+                .as_deref()
+                .map_or_else(String::new, |t| local_time(t, tz)),
+            if p.is_completed() {
+                fl!("pomodoro-status-completed")
+            } else {
+                fl!("pomodoro-status-incomplete")
+            },
+        ]);
+    }
+    writeln!(out, "{table}")?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -225,5 +447,122 @@ mod tests {
         assert_eq!(classify_answer("Oui", "oui", "non"), Answer::Yes);
         assert_eq!(classify_answer("non", "oui", "non"), Answer::No);
         assert_eq!(classify_answer("y", "oui", "non"), Answer::Yes);
+    }
+
+    fn sample() -> Vec<Pomodoro> {
+        vec![
+            Pomodoro {
+                public_id: "b".into(),
+                start_time: "2026-12-02T14:30:00.000Z".into(),
+                end_time: None,
+            },
+            Pomodoro {
+                public_id: "a".into(),
+                start_time: "2026-12-01T14:30:00.000Z".into(),
+                end_time: Some("2026-12-01T14:55:00.000Z".into()),
+            },
+        ]
+    }
+
+    fn rendered(format: OutputFormat, tz: &TimeZone, list: &[Pomodoro]) -> String {
+        let mut out = Vec::new();
+        render(list, format, tz, &mut out).unwrap();
+        String::from_utf8(out).unwrap()
+    }
+
+    #[test]
+    fn csv_is_utc_and_unlocalized() {
+        let text = rendered(OutputFormat::Csv, &TimeZone::UTC, &sample());
+        assert_eq!(
+            text,
+            "id,start_time,end_time,status\n\
+             b,2026-12-02T14:30:00.000Z,,incomplete\n\
+             a,2026-12-01T14:30:00.000Z,2026-12-01T14:55:00.000Z,completed\n"
+        );
+    }
+
+    #[test]
+    fn json_has_null_end_time_for_incomplete() {
+        let text = rendered(OutputFormat::Json, &TimeZone::UTC, &sample());
+        let value: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(value[0]["id"], "b");
+        assert!(value[0]["end_time"].is_null());
+        assert_eq!(value[0]["status"], "incomplete");
+        assert_eq!(value[1]["status"], "completed");
+    }
+
+    #[test]
+    fn empty_output_per_format() {
+        let tz = TimeZone::UTC;
+        assert_eq!(
+            rendered(OutputFormat::Csv, &tz, &[]),
+            "id,start_time,end_time,status\n"
+        );
+        assert_eq!(rendered(OutputFormat::Json, &tz, &[]).trim(), "[]");
+        assert_eq!(
+            rendered(OutputFormat::Table, &tz, &[]),
+            "No Pomodoros recorded yet.\n"
+        );
+    }
+
+    #[test]
+    fn table_shows_local_time_and_localized_status() {
+        let tz = TimeZone::fixed(jiff::tz::offset(-5));
+        let text = rendered(OutputFormat::Table, &tz, &sample());
+        assert!(text.contains("Status"), "{text}");
+        assert!(text.contains("2026-12-02 09:30:00"), "{text}");
+        assert!(text.contains("2026-12-01 09:55:00"), "{text}");
+        assert!(
+            text.contains("Completed") && text.contains("Incomplete"),
+            "{text}"
+        );
+        assert!(text.find("2026-12-02").unwrap() < text.find("2026-12-01").unwrap());
+    }
+
+    #[test]
+    fn parses_accepted_time_forms() {
+        assert!(matches!(parse_time_arg("2026-12-01"), Ok(TimeArg::Date(_))));
+        assert!(matches!(
+            parse_time_arg("2026-12-01T09:30"),
+            Ok(TimeArg::Local(_))
+        ));
+        assert!(matches!(
+            parse_time_arg("2026-12-01 09:30:15"),
+            Ok(TimeArg::Local(_))
+        ));
+        assert!(matches!(
+            parse_time_arg("2026-12-01T14:30:00Z"),
+            Ok(TimeArg::Instant(_))
+        ));
+        assert!(matches!(
+            parse_time_arg("2026-12-01T09:30:00-05:00"),
+            Ok(TimeArg::Instant(_))
+        ));
+    }
+
+    #[test]
+    fn rejects_invalid_time() {
+        let err = parse_time_arg("yesterday").unwrap_err();
+        assert!(err.contains("yesterday"), "{err}");
+        assert!(parse_time_arg("2026-13-45").is_err());
+    }
+
+    #[test]
+    fn date_bounds_cover_whole_local_day() {
+        let tz = TimeZone::fixed(jiff::tz::offset(-5));
+        let day = parse_time_arg("2026-12-01").unwrap();
+        assert_eq!(
+            day.resolve(&tz, Bound::Start).unwrap().to_string(),
+            "2026-12-01T05:00:00Z"
+        );
+        assert_eq!(
+            day.resolve(&tz, Bound::End).unwrap().to_string(),
+            "2026-12-02T05:00:00Z"
+        );
+        let local = parse_time_arg("2026-12-01T09:30").unwrap();
+        assert_eq!(
+            local.resolve(&tz, Bound::Start).unwrap().to_string(),
+            "2026-12-01T14:30:00Z"
+        );
     }
 }

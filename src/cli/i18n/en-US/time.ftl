@@ -15,12 +15,31 @@ help-flag-version = Print version
 ## Commands
 cmd-pomodoro-about = Work with Pomodoros
 cmd-pomodoro-start-about = Start a { $minutes }-minute Pomodoro and record it
+cmd-pomodoro-list-about = List recorded Pomodoros, most recent first
+
+## Arguments
+arg-format-help = Output format: table, csv, or json (default: table)
+arg-format-placeholder = FORMAT
+arg-limit-help = Show at most this many Pomodoros
+arg-limit-placeholder = N
+arg-start-time-help = Only show Pomodoros started at or after this time (YYYY-MM-DD, YYYY-MM-DDTHH:MM[:SS], or RFC 3339)
+arg-end-time-help = Only show Pomodoros started before this time; a date alone includes that whole day
+arg-time-placeholder = TIME
 
 ## Pomodoro
 pomodoro-end-prompt = A Pomodoro is in progress. End it? (y/N)
 pomodoro-answer-yes = y
 pomodoro-answer-no = n
+pomodoro-list-empty = No Pomodoros recorded yet.
+pomodoro-list-header-id = ID
+pomodoro-list-header-start = Start
+pomodoro-list-header-end = End
+pomodoro-list-header-status = Status
+pomodoro-status-completed = Completed
+pomodoro-status-incomplete = Incomplete
 
 ## Errors
 error-prefix = Error: { $message }
 error-no-home-dir = Unable to determine the home directory.
+error-invalid-time = '{ $value }' is not a valid date or time. Use YYYY-MM-DD, YYYY-MM-DDTHH:MM[:SS], or RFC 3339.
+error-time-range = --start-time must be earlier than --end-time.
