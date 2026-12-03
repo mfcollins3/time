@@ -67,6 +67,14 @@ pub enum UpdateOutcome {
     InvalidRange,
 }
 
+/// Result of [`Database::add_pomodoro`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AddOutcome {
+    Added(Pomodoro),
+    /// A Pomodoro with the same public ID is already recorded.
+    DuplicateId,
+}
+
 /// Formats `ts` like the timestamps stored in the database so that text
 /// comparison is chronological.
 fn to_stored(ts: Timestamp) -> String {
@@ -104,6 +112,34 @@ impl Database {
             [Uuid::now_v7().to_string()],
         )?;
         Ok(self.conn.last_insert_rowid())
+    }
+
+    /// Records a completed Pomodoro with the given public ID and times.
+    /// Nothing is recorded if the public ID is already in use.
+    pub fn add_pomodoro(
+        &self,
+        public_id: &Uuid,
+        start: Timestamp,
+        end: Timestamp,
+    ) -> rusqlite::Result<AddOutcome> {
+        let pomodoro = Pomodoro {
+            public_id: public_id.to_string(),
+            start_time: to_stored(start),
+            end_time: Some(to_stored(end)),
+        };
+        let inserted = self.conn.execute(
+            "INSERT INTO pomodoros (public_id, start_time, end_time) VALUES (?1, ?2, ?3)",
+            rusqlite::params![pomodoro.public_id, pomodoro.start_time, pomodoro.end_time],
+        );
+        match inserted {
+            Ok(_) => Ok(AddOutcome::Added(pomodoro)),
+            Err(rusqlite::Error::SqliteFailure(e, _))
+                if e.code == rusqlite::ErrorCode::ConstraintViolation =>
+            {
+                Ok(AddOutcome::DuplicateId)
+            }
+            Err(e) => Err(e),
+        }
     }
 
     /// Returns Pomodoros matching `query`, most recent first.
@@ -372,6 +408,53 @@ mod tests {
             assert_eq!(out, UpdateOutcome::InvalidRange);
             assert_eq!(row(&db, 1), before);
         }
+    }
+
+    #[test]
+    fn add_records_a_completed_pomodoro() {
+        let db = memory();
+        let pid = Uuid::now_v7();
+        let out = db
+            .add_pomodoro(
+                &pid,
+                "2026-12-01T09:00:00Z".parse().unwrap(),
+                "2026-12-01T09:25:00Z".parse().unwrap(),
+            )
+            .unwrap();
+        let AddOutcome::Added(p) = out else {
+            panic!("expected Added, got {out:?}");
+        };
+        assert_eq!(p.public_id, pid.to_string());
+        assert_eq!(p.start_time, "2026-12-01T09:00:00.000Z");
+        assert_eq!(p.end_time.as_deref(), Some("2026-12-01T09:25:00.000Z"));
+        assert!(p.is_completed());
+        let (stored_id, start, end) = row(&db, 1);
+        assert_eq!(stored_id, p.public_id);
+        assert_eq!(start, p.start_time);
+        assert_eq!(end, p.end_time);
+    }
+
+    #[test]
+    fn add_with_duplicate_id_records_nothing() {
+        let db = memory();
+        let pid = Uuid::now_v7();
+        let (s, e): (Timestamp, Timestamp) = (
+            "2026-12-01T09:00:00Z".parse().unwrap(),
+            "2026-12-01T09:25:00Z".parse().unwrap(),
+        );
+        assert!(matches!(
+            db.add_pomodoro(&pid, s, e).unwrap(),
+            AddOutcome::Added(_)
+        ));
+        assert_eq!(
+            db.add_pomodoro(&pid, s, e).unwrap(),
+            AddOutcome::DuplicateId
+        );
+        let count: i64 = db
+            .conn
+            .query_row("SELECT COUNT(*) FROM pomodoros", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(count, 1);
     }
 
     #[test]

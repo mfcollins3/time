@@ -17,7 +17,7 @@ use jiff::{Timestamp, civil};
 use serde::Serialize;
 use uuid::Uuid;
 
-use crate::db::{self, ListQuery, Pomodoro, UpdateOutcome};
+use crate::db::{self, AddOutcome, ListQuery, Pomodoro, UpdateOutcome};
 use crate::i18n::fl;
 
 pub(crate) const POMODORO_SECONDS: u64 = 25 * 60;
@@ -395,6 +395,56 @@ pub fn update(args: UpdateArgs) -> Result<(), Box<dyn Error>> {
             Err(fl!("error-pomodoro-not-found", value = args.id.to_string()).into())
         }
         UpdateOutcome::InvalidRange => Err(fl!("error-update-time-range").into()),
+    }
+}
+
+#[derive(Args)]
+pub struct AddArgs {
+    /// When the Pomodoro started.
+    #[arg(long, required = true, value_parser = parse_instant_arg)]
+    pub start_time: Option<TimeArg>,
+    /// When the Pomodoro ended.
+    #[arg(long, required = true, value_parser = parse_instant_arg)]
+    pub end_time: Option<TimeArg>,
+    /// ID for the Pomodoro; a new UUIDv7 is generated if omitted.
+    #[arg(long, value_parser = parse_pomodoro_id)]
+    pub id: Option<Uuid>,
+    /// Output format.
+    #[arg(
+        short,
+        long,
+        value_enum,
+        default_value_t = OutputFormat::Table,
+        hide_possible_values = true,
+        hide_default_value = true
+    )]
+    pub format: OutputFormat,
+}
+
+/// Records a completed Pomodoro that was done outside Naked Time and prints it.
+pub fn add(args: AddArgs) -> Result<(), Box<dyn Error>> {
+    let tz = TimeZone::system();
+    let (Some(start), Some(end)) = (args.start_time, args.end_time) else {
+        unreachable!("clap requires --start-time and --end-time");
+    };
+    let start = start.resolve(&tz, Bound::Start)?;
+    let end = end.resolve(&tz, Bound::Start)?;
+    if start >= end {
+        return Err(fl!("error-add-time-range").into());
+    }
+
+    let id = args.id.unwrap_or_else(Uuid::now_v7);
+    let database = db::Database::open_default()?;
+    match database.add_pomodoro(&id, start, end)? {
+        AddOutcome::Added(pomodoro) => render(
+            std::slice::from_ref(&pomodoro),
+            args.format,
+            &tz,
+            &mut stdout().lock(),
+        ),
+        AddOutcome::DuplicateId => {
+            Err(fl!("error-pomodoro-id-exists", value = id.to_string()).into())
+        }
     }
 }
 
