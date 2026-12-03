@@ -9,7 +9,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use jiff::Timestamp;
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension};
 use uuid::Uuid;
 
 use crate::i18n::fl;
@@ -56,6 +56,15 @@ pub struct ListQuery {
     pub since: Option<Timestamp>,
     pub until: Option<Timestamp>,
     pub limit: Option<u32>,
+}
+
+/// Result of [`Database::update_pomodoro`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UpdateOutcome {
+    Updated,
+    NotFound,
+    /// The update would leave the start time at or after the end time.
+    InvalidRange,
 }
 
 /// Formats `ts` like the timestamps stored in the database so that text
@@ -130,6 +139,41 @@ impl Database {
             [public_id.to_string()],
         )?;
         Ok(deleted > 0)
+    }
+
+    /// Changes the start and/or end time of the Pomodoro with the public ID
+    /// `public_id`. A time left as `None` keeps its stored value. Nothing is
+    /// changed if the Pomodoro does not exist or the resulting start time is not
+    /// earlier than its end time.
+    pub fn update_pomodoro(
+        &self,
+        public_id: &Uuid,
+        start: Option<Timestamp>,
+        end: Option<Timestamp>,
+    ) -> rusqlite::Result<UpdateOutcome> {
+        let tx = self.conn.unchecked_transaction()?;
+        let id = public_id.to_string();
+        let stored: Option<(String, Option<String>)> = tx
+            .query_row(
+                "SELECT start_time, end_time FROM pomodoros WHERE public_id = ?1",
+                [&id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        let Some((old_start, old_end)) = stored else {
+            return Ok(UpdateOutcome::NotFound);
+        };
+        let new_start = start.map_or(old_start, to_stored);
+        let new_end = end.map(to_stored).or(old_end);
+        if new_end.as_ref().is_some_and(|e| new_start >= *e) {
+            return Ok(UpdateOutcome::InvalidRange);
+        }
+        tx.execute(
+            "UPDATE pomodoros SET start_time = ?2, end_time = ?3 WHERE public_id = ?1",
+            rusqlite::params![id, new_start, new_end],
+        )?;
+        tx.commit()?;
+        Ok(UpdateOutcome::Updated)
     }
 
     /// Records that the Pomodoro `id` finished now.
@@ -261,6 +305,73 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM pomodoros", [], |r| r.get(0))
             .unwrap();
         assert_eq!(count, 1);
+    }
+
+    fn ts(s: &str) -> Timestamp {
+        s.parse().unwrap()
+    }
+
+    #[test]
+    fn update_changes_start_end_or_both() {
+        let db = memory();
+        let id = db.start_pomodoro().unwrap();
+        let pid = public_id(&db, id);
+        let out = db
+            .update_pomodoro(&pid, Some(ts("2026-12-01T09:00:00Z")), None)
+            .unwrap();
+        assert_eq!(out, UpdateOutcome::Updated);
+        let (_, start, end) = row(&db, id);
+        assert_eq!(start, "2026-12-01T09:00:00.000Z");
+        assert_eq!(end, None);
+
+        db.update_pomodoro(&pid, None, Some(ts("2026-12-01T09:25:00Z")))
+            .unwrap();
+        let (_, start, end) = row(&db, id);
+        assert_eq!(start, "2026-12-01T09:00:00.000Z");
+        assert_eq!(end.as_deref(), Some("2026-12-01T09:25:00.000Z"));
+        assert!(is_timestamp(end.as_deref().unwrap()));
+
+        db.update_pomodoro(
+            &pid,
+            Some(ts("2026-12-01T10:00:00Z")),
+            Some(ts("2026-12-01T10:25:00Z")),
+        )
+        .unwrap();
+        let (_, start, end) = row(&db, id);
+        assert_eq!(start, "2026-12-01T10:00:00.000Z");
+        assert_eq!(end.as_deref(), Some("2026-12-01T10:25:00.000Z"));
+    }
+
+    #[test]
+    fn update_unknown_id_is_not_found() {
+        let db = memory();
+        let out = db
+            .update_pomodoro(&Uuid::now_v7(), Some(ts("2026-12-01T09:00:00Z")), None)
+            .unwrap();
+        assert_eq!(out, UpdateOutcome::NotFound);
+    }
+
+    #[test]
+    fn update_rejects_start_not_before_end_and_changes_nothing() {
+        let db = memory();
+        insert(
+            &db,
+            "2026-12-01T09:00:00.000Z",
+            Some("2026-12-01T09:25:00.000Z"),
+        );
+        let pid = public_id(&db, 1);
+        let before = row(&db, 1);
+        for (s, e) in [
+            (Some("2026-12-01T09:25:00Z"), None),
+            (Some("2026-12-01T09:30:00Z"), None),
+            (None, Some("2026-12-01T09:00:00Z")),
+            (None, Some("2026-12-01T08:00:00Z")),
+            (Some("2026-12-01T11:00:00Z"), Some("2026-12-01T10:00:00Z")),
+        ] {
+            let out = db.update_pomodoro(&pid, s.map(ts), e.map(ts)).unwrap();
+            assert_eq!(out, UpdateOutcome::InvalidRange);
+            assert_eq!(row(&db, 1), before);
+        }
     }
 
     #[test]

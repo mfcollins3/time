@@ -17,7 +17,7 @@ use jiff::{Timestamp, civil};
 use serde::Serialize;
 use uuid::Uuid;
 
-use crate::db::{self, ListQuery, Pomodoro};
+use crate::db::{self, ListQuery, Pomodoro, UpdateOutcome};
 use crate::i18n::fl;
 
 pub(crate) const POMODORO_SECONDS: u64 = 25 * 60;
@@ -346,6 +346,58 @@ pub fn list(args: ListArgs) -> Result<(), Box<dyn Error>> {
     render(&pomodoros, args.format, &tz, &mut stdout().lock())
 }
 
+/// Parses a point in time: a local date and time or an RFC 3339 timestamp. A
+/// date on its own is rejected.
+pub fn parse_instant_arg(input: &str) -> Result<TimeArg, String> {
+    match parse_time_arg(input)? {
+        TimeArg::Date(_) => Err(fl!("error-invalid-update-time", value = input)),
+        arg => Ok(arg),
+    }
+}
+
+#[derive(Args)]
+#[group(required = true, multiple = true)]
+pub struct UpdateTimes {
+    /// New start time.
+    #[arg(long, value_parser = parse_instant_arg)]
+    pub start_time: Option<TimeArg>,
+    /// New end time.
+    #[arg(long, value_parser = parse_instant_arg)]
+    pub end_time: Option<TimeArg>,
+}
+
+#[derive(Args)]
+pub struct UpdateArgs {
+    /// ID of the Pomodoro to update.
+    #[arg(value_parser = parse_pomodoro_id)]
+    pub id: Uuid,
+    #[command(flatten)]
+    pub times: UpdateTimes,
+}
+
+/// Changes the start and/or end time of a recorded Pomodoro.
+pub fn update(args: UpdateArgs) -> Result<(), Box<dyn Error>> {
+    let tz = TimeZone::system();
+    let start = args
+        .times
+        .start_time
+        .map(|t| t.resolve(&tz, Bound::Start))
+        .transpose()?;
+    let end = args
+        .times
+        .end_time
+        .map(|t| t.resolve(&tz, Bound::Start))
+        .transpose()?;
+    let database = db::Database::open_default()?;
+    match database.update_pomodoro(&args.id, start, end)? {
+        UpdateOutcome::Updated => Ok(()),
+        UpdateOutcome::NotFound => {
+            Err(fl!("error-pomodoro-not-found", value = args.id.to_string()).into())
+        }
+        UpdateOutcome::InvalidRange => Err(fl!("error-update-time-range").into()),
+    }
+}
+
 /// The fixed, unlocalized shape of a Pomodoro in CSV and JSON output.
 #[derive(Serialize)]
 struct Row<'a> {
@@ -465,6 +517,15 @@ mod tests {
     fn rejects_invalid_pomodoro_ids() {
         assert!(parse_pomodoro_id("abc").is_err());
         assert!(parse_pomodoro_id("").is_err());
+    }
+
+    #[test]
+    fn instant_args_reject_dates() {
+        assert!(parse_instant_arg("2026-12-01T09:30").is_ok());
+        assert!(parse_instant_arg("2026-12-01 09:30:15").is_ok());
+        assert!(parse_instant_arg("2026-12-01T09:30:00Z").is_ok());
+        assert!(parse_instant_arg("2026-12-01").is_err());
+        assert!(parse_instant_arg("nope").is_err());
     }
 
     #[test]
