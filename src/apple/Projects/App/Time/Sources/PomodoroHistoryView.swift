@@ -36,29 +36,35 @@ struct PomodoroHistoryView: View {
                             }
                             .tint(.red)
                         }
+                        // Attached to the row so that, where the dialog is
+                        // shown as a popover, it points at this row.
+                        .confirmationDialog(
+                            "pomodoro_delete_confirm_title",
+                            isPresented: isConfirmingDeletion(of: pomodoro),
+                            titleVisibility: .visible
+                        ) {
+                            Button("pomodoro_delete", role: .destructive) {
+                                withAnimation {
+                                    delete(pomodoro)
+                                }
+                            }
+                        } message: {
+                            Text("pomodoro_delete_confirm_message")
+                        }
                 }
             }
-        }
-        .confirmationDialog(
-            "pomodoro_delete_confirm_title",
-            isPresented: Binding(
-                get: { pendingDeletion != nil },
-                set: { if !$0 { pendingDeletion = nil } }
-            ),
-            titleVisibility: .visible,
-            presenting: pendingDeletion
-        ) { pomodoro in
-            Button("pomodoro_delete", role: .destructive) {
-                withAnimation {
-                    delete(pomodoro)
-                }
-            }
-        } message: { _ in
-            Text("pomodoro_delete_confirm_message")
         }
         .navigationTitle("history_title")
         .navigationBarTitleDisplayMode(.inline)
         .analyticsScreen(name: "History", class: "PomodoroHistoryView")
+    }
+
+    /// Whether the confirmation for deleting `pomodoro` is showing.
+    private func isConfirmingDeletion(of pomodoro: Pomodoro) -> Binding<Bool> {
+        Binding(
+            get: { pendingDeletion === pomodoro },
+            set: { if !$0 { pendingDeletion = nil } }
+        )
     }
 
     private func delete(_ pomodoro: Pomodoro) {
