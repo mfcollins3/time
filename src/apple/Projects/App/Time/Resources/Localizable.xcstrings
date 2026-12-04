@@ -242,6 +242,39 @@
         }
       }
     },
+    "pomodoro_delete" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete"
+          }
+        }
+      }
+    },
+    "pomodoro_delete_confirm_message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Pomodoro will be removed from your history. This can't be undone."
+          }
+        }
+      }
+    },
+    "pomodoro_delete_confirm_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete this Pomodoro?"
+          }
+        }
+      }
+    },
     "pomodoro_not_completed" : {
       "extractionState" : "manual",
       "localizations" : {
