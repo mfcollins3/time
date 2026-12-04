@@ -312,4 +312,25 @@ struct PomodoroStoreTests {
 
         #expect(try store.history().first?.isCompleted == true)
     }
+
+    @Test func addRecordsCompletedPomodoro() throws {
+        let id = UUID.v7()
+        try store.add(publicID: id, startTime: start, endTime: early)
+
+        let record = try onlyRecord()
+        #expect(record.publicID == id)
+        #expect(record.startTime == start)
+        #expect(record.endTime == early)
+        #expect(record.isCompleted)
+        #expect(!record.isCancelled)
+        #expect(try store.history().map(\.publicID) == [id])
+    }
+
+    @Test(arguments: [0.0, -60.0])
+    func addRejectsEndNotAfterStart(offset: TimeInterval) throws {
+        #expect(throws: PomodoroStoreError.invalidTimeRange) {
+            try store.add(startTime: start, endTime: start.addingTimeInterval(offset))
+        }
+        #expect(try records().isEmpty)
+    }
 }

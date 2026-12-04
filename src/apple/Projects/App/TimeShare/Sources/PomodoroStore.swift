@@ -4,6 +4,11 @@
 import Foundation
 import SwiftData
 
+public enum PomodoroStoreError: Error, Equatable {
+    /// The start time is not before the end time.
+    case invalidTimeRange
+}
+
 /// Records Pomodoros in the history.
 @MainActor
 public struct PomodoroStore {
@@ -30,6 +35,23 @@ public struct PomodoroStore {
     @discardableResult
     public func start(publicID: UUID, at date: Date) throws -> Pomodoro {
         let pomodoro = Pomodoro(publicID: publicID, startTime: date)
+        context.insert(pomodoro)
+        try context.save()
+        return pomodoro
+    }
+
+    /// Records a completed Pomodoro that was done outside Naked Time.
+    ///
+    /// - Throws: `PomodoroStoreError.invalidTimeRange` unless `startTime` is
+    ///   before `endTime`.
+    @discardableResult
+    public func add(publicID: UUID = .v7(), startTime: Date, endTime: Date) throws -> Pomodoro {
+        guard startTime < endTime else {
+            throw PomodoroStoreError.invalidTimeRange
+        }
+
+        let pomodoro = Pomodoro(publicID: publicID, startTime: startTime)
+        pomodoro.endTime = endTime
         context.insert(pomodoro)
         try context.save()
         return pomodoro
