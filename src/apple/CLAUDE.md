@@ -125,14 +125,16 @@ apple/                                  Directory containing Naked Time apps for
 |   |   |   |-- InfoPlist.xcstrings     String catalog that is used to localize the Info.plist string values
 |   |   |-- Sources/                    Source code for the Naked Time application
 |   |   |   |-- MainScene.swift         Main scene for the Naked Time application
+|   |   |   |-- AddPomodoroView.swift  Form for recording a Pomodoro done outside Naked Time
 |   |   |   |-- MainView.swift          Main Swift UI view that implements the Naked Time user experience
 |   |   |   |-- PomodoroHistoryView.swift  Lists the finished Pomodoros, most recent first
+|   |   |   |-- ManualPomodoroDraft.swift  Start and end times entered in the add form; the end follows the start until edited
 |   |   |   |-- PhoneConnectivity.swift  Receives Pomodoros done on the watch and publishes the running one to it
 |   |   |   |-- PomodoroStore+Alarms.swift  Reconciles Pomodoros with their AlarmKit alarms
 |   |   |   |-- TimeApp.swift           Main program for Naked Time and manages the application
 |   |   |-- TimeShare/Sources/          Framework shared by iOS, the widget extension, and watchOS
 |   |   |   |-- Pomodoro.swift          SwiftData model, schema versions, and container for the Pomodoro history
-|   |   |   |-- PomodoroStore.swift     Records, cancels, settles, and receives Pomodoros
+|   |   |   |-- PomodoroStore.swift     Records, adds, cancels, settles, and receives Pomodoros
 |   |   |   |-- PomodoroTransfer.swift  Pomodoro as sent between the watch and the iPhone
 |   |   |-- TimeWatch/                  watchOS app that runs Pomodoros on the watch
 |   |   |   |-- Sources/WatchPomodoroTimer.swift  Times a Pomodoro with a local notification
