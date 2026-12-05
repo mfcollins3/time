@@ -11,6 +11,28 @@
         }
       }
     },
+    "alarms_denied_message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naked Time needs permission to schedule alarms so it can tell you when a Pomodoro ends. To turn it on, open Settings, tap Naked Time, and turn on Alarms."
+          }
+        }
+      }
+    },
+    "alarms_denied_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alarms Are Turned Off"
+          }
+        }
+      }
+    },
     "analytics_explanation" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -84,6 +106,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Share Usage Data"
+          }
+        }
+      }
+    },
+    "cancel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
           }
         }
       }
@@ -205,6 +238,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "History"
+          }
+        }
+      }
+    },
+    "open_settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Settings"
           }
         }
       }

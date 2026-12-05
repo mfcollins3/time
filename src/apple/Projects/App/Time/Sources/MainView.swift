@@ -9,12 +9,14 @@ import TimeShare
 
 struct MainView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.openURL) private var openURL
 
     @State private var alarmID: Alarm.ID?
     @State private var endDate: Date?
     @State private var showingSettings = false
     @State private var showingAnalyticsPrompt = false
     @State private var showingCrashReportingPrompt = false
+    @State private var showingAlarmsDeniedAlert = false
     @AppStorage(AnalyticsConsent.defaultsKey) private var analyticsEnabled = false
     @AppStorage(AnalyticsConsent.promptedKey) private var analyticsPrompted = false
     @AppStorage(CrashReportingConsent.defaultsKey) private var crashReportingEnabled = false
@@ -57,6 +59,16 @@ struct MainView: View {
                     CrashReportingPromptView { optIn in
                         answerCrashReportingPrompt(optIn: optIn)
                     }
+                }
+                .alert("alarms_denied_title", isPresented: $showingAlarmsDeniedAlert) {
+                    Button("open_settings") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            openURL(url)
+                        }
+                    }
+                    Button("cancel", role: .cancel) {}
+                } message: {
+                    Text("alarms_denied_message")
                 }
                 .onAppear(perform: presentPendingPrompt)
                 // The choice can change here, in the in-app settings, or in the
@@ -177,7 +189,7 @@ struct MainView: View {
             }
 
         case .denied:
-            print("Authorization denied. Please enable notifications in settings.")
+            showingAlarmsDeniedAlert = true
 
         case .notDetermined:
             requestAlarmKitAuthorization()
@@ -195,7 +207,7 @@ struct MainView: View {
                     await performPomodoro()
 
                 case .denied:
-                    print("Authorization denied. Please enable notifications in settings.")
+                    showingAlarmsDeniedAlert = true
 
                 case .notDetermined:
                     print("Authorization not determined. Please try again.")
