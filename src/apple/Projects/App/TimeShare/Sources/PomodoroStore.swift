@@ -57,6 +57,28 @@ public struct PomodoroStore {
         return pomodoro
     }
 
+    /// Changes the times of a recorded Pomodoro. Giving an end time to a
+    /// cancelled Pomodoro makes it completed. A `publicID` that is not stored
+    /// is ignored.
+    ///
+    /// - Throws: `PomodoroStoreError.invalidTimeRange` unless `startTime` is
+    ///   before `endTime`.
+    public func update(publicID: UUID, startTime: Date, endTime: Date?) throws {
+        if let endTime, startTime >= endTime {
+            throw PomodoroStoreError.invalidTimeRange
+        }
+        guard let pomodoro = try pomodoro(publicID: publicID) else {
+            return
+        }
+
+        pomodoro.startTime = startTime
+        if let endTime {
+            pomodoro.endTime = endTime
+            pomodoro.isCancelled = false
+        }
+        try context.save()
+    }
+
     /// Records that a Pomodoro was seen to finish at `date`. A Pomodoro seen
     /// late finished at its scheduled end.
     public func complete(publicID: UUID, at date: Date) throws {

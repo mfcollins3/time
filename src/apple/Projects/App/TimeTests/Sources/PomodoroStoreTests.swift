@@ -333,4 +333,63 @@ struct PomodoroStoreTests {
         }
         #expect(try records().isEmpty)
     }
+
+    @Test func updateChangesStartAndEnd() throws {
+        let id = UUID.v7()
+        try store.add(publicID: id, startTime: start, endTime: early)
+        try store.update(publicID: id, startTime: early, endTime: late)
+
+        let record = try onlyRecord()
+        #expect(record.startTime == early)
+        #expect(record.endTime == late)
+        #expect(record.isCompleted)
+    }
+
+    @Test(arguments: [0.0, -60.0])
+    func updateRejectsEndNotAfterStart(offset: TimeInterval) throws {
+        let id = UUID.v7()
+        try store.add(publicID: id, startTime: start, endTime: early)
+
+        #expect(throws: PomodoroStoreError.invalidTimeRange) {
+            try store.update(
+                publicID: id, startTime: late, endTime: late.addingTimeInterval(offset))
+        }
+        let record = try onlyRecord()
+        #expect(record.startTime == start)
+        #expect(record.endTime == early)
+    }
+
+    @Test func updateGivingEndToCancelledCompletesIt() throws {
+        let id = UUID.v7()
+        try store.start(publicID: id, at: start)
+        try store.cancel(publicID: id)
+        try store.update(publicID: id, startTime: start, endTime: early)
+
+        let record = try onlyRecord()
+        #expect(record.endTime == early)
+        #expect(record.isCompleted)
+        #expect(!record.isCancelled)
+    }
+
+    @Test func updateWithoutEndKeepsCancelled() throws {
+        let id = UUID.v7()
+        try store.start(publicID: id, at: start)
+        try store.cancel(publicID: id)
+        try store.update(publicID: id, startTime: early, endTime: nil)
+
+        let record = try onlyRecord()
+        #expect(record.startTime == early)
+        #expect(record.endTime == nil)
+        #expect(record.isCancelled)
+    }
+
+    @Test func updateUnknownIDDoesNothing() throws {
+        let id = UUID.v7()
+        try store.add(publicID: id, startTime: start, endTime: early)
+        try store.update(publicID: .v7(), startTime: early, endTime: late)
+
+        let record = try onlyRecord()
+        #expect(record.startTime == start)
+        #expect(record.endTime == early)
+    }
 }
