@@ -1,13 +1,21 @@
 // Copyright 2026 Michael F. Collins, III
 // Licensed under the Naked Time license. See LICENSE.md for details.
 
+import OSLog
 import SwiftData
 import TimeShare
 import SwiftUI
 
-/// Lists the finished Pomodoros, most recent first.
+/// Lists the finished Pomodoros, most recent first. Swiping a row offers to
+/// delete it after the user confirms.
 struct PomodoroHistoryView: View {
+    private static let logger = Logger(subsystem: "software.naked.time", category: "History")
+
+    @Environment(\.modelContext) private var modelContext
     @Query(PomodoroStore.historyDescriptor) private var pomodoros: [Pomodoro]
+
+    /// The Pomodoro the user asked to delete, awaiting confirmation.
+    @State private var pendingDeletion: Pomodoro?
 
     var body: some View {
         Group {
@@ -20,12 +28,51 @@ struct PomodoroHistoryView: View {
             } else {
                 List(pomodoros) { pomodoro in
                     PomodoroHistoryRow(pomodoro: pomodoro)
+                        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                            // Not `.destructive`: that role removes the row
+                            // before the user has confirmed.
+                            Button("pomodoro_delete", systemImage: "trash") {
+                                pendingDeletion = pomodoro
+                            }
+                            .tint(.red)
+                        }
+                        // Attached to the row so that, where the dialog is
+                        // shown as a popover, it points at this row.
+                        .confirmationDialog(
+                            "pomodoro_delete_confirm_title",
+                            isPresented: isConfirmingDeletion(of: pomodoro),
+                            titleVisibility: .visible
+                        ) {
+                            Button("pomodoro_delete", role: .destructive) {
+                                withAnimation {
+                                    delete(pomodoro)
+                                }
+                            }
+                        } message: {
+                            Text("pomodoro_delete_confirm_message")
+                        }
                 }
             }
         }
         .navigationTitle("history_title")
         .navigationBarTitleDisplayMode(.inline)
         .analyticsScreen(name: "History", class: "PomodoroHistoryView")
+    }
+
+    /// Whether the confirmation for deleting `pomodoro` is showing.
+    private func isConfirmingDeletion(of pomodoro: Pomodoro) -> Binding<Bool> {
+        Binding(
+            get: { pendingDeletion === pomodoro },
+            set: { if !$0 { pendingDeletion = nil } }
+        )
+    }
+
+    private func delete(_ pomodoro: Pomodoro) {
+        do {
+            try PomodoroStore(context: modelContext).delete(publicID: pomodoro.publicID)
+        } catch {
+            Self.logger.error("Error deleting Pomodoro: \(error, privacy: .public)")
+        }
     }
 }
 
