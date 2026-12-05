@@ -8,7 +8,7 @@ import SwiftUI
 
 /// Lists the finished Pomodoros, most recent first. Swiping a row offers to
 /// delete it after the user confirms. The add button records a Pomodoro that
-/// was done outside Naked Time.
+/// was done outside Naked Time, and tapping a Pomodoro edits its times.
 struct PomodoroHistoryView: View {
     private static let logger = Logger(subsystem: "software.naked.time", category: "History")
 
@@ -18,6 +18,7 @@ struct PomodoroHistoryView: View {
     /// The Pomodoro the user asked to delete, awaiting confirmation.
     @State private var pendingDeletion: Pomodoro?
     @State private var showingAddPomodoro = false
+    @State private var editingPomodoro: Pomodoro?
 
     var body: some View {
         Group {
@@ -29,30 +30,36 @@ struct PomodoroHistoryView: View {
                 )
             } else {
                 List(pomodoros) { pomodoro in
-                    PomodoroHistoryRow(pomodoro: pomodoro)
-                        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                            // Not `.destructive`: that role removes the row
-                            // before the user has confirmed.
-                            Button("pomodoro_delete", systemImage: "trash") {
-                                pendingDeletion = pomodoro
-                            }
-                            .tint(.red)
+                    Button {
+                        editingPomodoro = pomodoro
+                    } label: {
+                        PomodoroHistoryRow(pomodoro: pomodoro)
+                    }
+                    .tint(.primary)
+                    .accessibilityHint(Text("edit_pomodoro_hint"))
+                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                        // Not `.destructive`: that role removes the row
+                        // before the user has confirmed.
+                        Button("pomodoro_delete", systemImage: "trash") {
+                            pendingDeletion = pomodoro
                         }
-                        // Attached to the row so that, where the dialog is
-                        // shown as a popover, it points at this row.
-                        .confirmationDialog(
-                            "pomodoro_delete_confirm_title",
-                            isPresented: isConfirmingDeletion(of: pomodoro),
-                            titleVisibility: .visible
-                        ) {
-                            Button("pomodoro_delete", role: .destructive) {
-                                withAnimation {
-                                    delete(pomodoro)
-                                }
+                        .tint(.red)
+                    }
+                    // Attached to the row so that, where the dialog is
+                    // shown as a popover, it points at this row.
+                    .confirmationDialog(
+                        "pomodoro_delete_confirm_title",
+                        isPresented: isConfirmingDeletion(of: pomodoro),
+                        titleVisibility: .visible
+                    ) {
+                        Button("pomodoro_delete", role: .destructive) {
+                            withAnimation {
+                                delete(pomodoro)
                             }
-                        } message: {
-                            Text("pomodoro_delete_confirm_message")
                         }
+                    } message: {
+                        Text("pomodoro_delete_confirm_message")
+                    }
                 }
             }
         }
@@ -70,6 +77,9 @@ struct PomodoroHistoryView: View {
         }
         .sheet(isPresented: $showingAddPomodoro) {
             AddPomodoroView()
+        }
+        .sheet(item: $editingPomodoro) { pomodoro in
+            EditPomodoroView(pomodoro: pomodoro)
         }
         .analyticsScreen(name: "History", class: "PomodoroHistoryView")
     }
