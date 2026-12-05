@@ -63,4 +63,30 @@ struct ManualPomodoroDraftTests {
         #expect(!draft.isValid)
         #expect(draft.hasInvalidRange)
     }
+
+    @Test func editingDraftStartsWithGivenTimes() {
+        let end = start.addingTimeInterval(7200)
+        let draft = ManualPomodoroDraft(startTime: start, endTime: end)
+
+        #expect(draft.startTime == start)
+        #expect(draft.endTime == end)
+        #expect(draft.isValid)
+    }
+
+    @Test func editingDraftKeepsEndWhenStartChanges() {
+        let end = start.addingTimeInterval(7200)
+        var draft = ManualPomodoroDraft(startTime: start, endTime: end)
+        draft.setStartTime(start.addingTimeInterval(60))
+
+        #expect(draft.endTime == end)
+    }
+
+    @Test func editingCancelledDraftHasNoEnd() {
+        var draft = ManualPomodoroDraft(startTime: start, endTime: nil)
+        draft.setStartTime(start.addingTimeInterval(60))
+
+        #expect(draft.startTime == start.addingTimeInterval(60))
+        #expect(draft.endTime == nil)
+        #expect(!draft.hasInvalidRange)
+    }
 }
