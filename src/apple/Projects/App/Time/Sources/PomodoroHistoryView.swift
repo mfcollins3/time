@@ -7,7 +7,8 @@ import TimeShare
 import SwiftUI
 
 /// Lists the finished Pomodoros, most recent first. Swiping a row offers to
-/// delete it after the user confirms.
+/// delete it after the user confirms. The add button records a Pomodoro that
+/// was done outside Naked Time.
 struct PomodoroHistoryView: View {
     private static let logger = Logger(subsystem: "software.naked.time", category: "History")
 
@@ -16,6 +17,7 @@ struct PomodoroHistoryView: View {
 
     /// The Pomodoro the user asked to delete, awaiting confirmation.
     @State private var pendingDeletion: Pomodoro?
+    @State private var showingAddPomodoro = false
 
     var body: some View {
         Group {
@@ -56,6 +58,19 @@ struct PomodoroHistoryView: View {
         }
         .navigationTitle("history_title")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    showingAddPomodoro = true
+                } label: {
+                    Image(systemName: "plus")
+                }
+                .accessibilityLabel(Text("add_pomodoro"))
+            }
+        }
+        .sheet(isPresented: $showingAddPomodoro) {
+            AddPomodoroView()
+        }
         .analyticsScreen(name: "History", class: "PomodoroHistoryView")
     }
 
