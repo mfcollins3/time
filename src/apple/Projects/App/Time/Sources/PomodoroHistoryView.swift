@@ -6,11 +6,13 @@ import TimeShare
 import SwiftUI
 
 /// Lists the finished Pomodoros, most recent first. The add button records a
-/// Pomodoro that was done outside Naked Time.
+/// Pomodoro that was done outside Naked Time, and tapping a Pomodoro edits its
+/// times.
 struct PomodoroHistoryView: View {
     @Query(PomodoroStore.historyDescriptor) private var pomodoros: [Pomodoro]
 
     @State private var showingAddPomodoro = false
+    @State private var editingPomodoro: Pomodoro?
 
     var body: some View {
         Group {
@@ -22,7 +24,13 @@ struct PomodoroHistoryView: View {
                 )
             } else {
                 List(pomodoros) { pomodoro in
-                    PomodoroHistoryRow(pomodoro: pomodoro)
+                    Button {
+                        editingPomodoro = pomodoro
+                    } label: {
+                        PomodoroHistoryRow(pomodoro: pomodoro)
+                    }
+                    .tint(.primary)
+                    .accessibilityHint(Text("edit_pomodoro_hint"))
                 }
             }
         }
@@ -40,6 +48,9 @@ struct PomodoroHistoryView: View {
         }
         .sheet(isPresented: $showingAddPomodoro) {
             AddPomodoroView()
+        }
+        .sheet(item: $editingPomodoro) { pomodoro in
+            EditPomodoroView(pomodoro: pomodoro)
         }
         .analyticsScreen(name: "History", class: "PomodoroHistoryView")
     }

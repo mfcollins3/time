@@ -20,14 +20,14 @@ struct AddPomodoroView: View {
         NavigationStack {
             Form {
                 Section {
-                    timeRow(
+                    PomodoroTimeRow(
                         "add_pomodoro_start",
                         addLabel: "add_pomodoro_add_start",
                         time: draft.startTime,
                         set: { draft.setStartTime($0) },
                         initial: { Date.now.addingTimeInterval(-Pomodoro.duration) }
                     )
-                    timeRow(
+                    PomodoroTimeRow(
                         "add_pomodoro_end",
                         addLabel: "add_pomodoro_add_end",
                         time: draft.endTime,
@@ -59,31 +59,6 @@ struct AddPomodoroView: View {
                 }
             }
             .analyticsScreen(name: "AddPomodoro", class: "AddPomodoroView")
-        }
-    }
-
-    /// A time that shows a button until it is set, and a picker after that.
-    @ViewBuilder
-    private func timeRow(
-        _ title: LocalizedStringKey,
-        addLabel: LocalizedStringKey,
-        time: Date?,
-        set: @escaping (Date) -> Void,
-        initial: () -> Date
-    ) -> some View {
-        if let time {
-            DatePicker(
-                title,
-                selection: Binding(get: { time }, set: set),
-                displayedComponents: [.date, .hourAndMinute]
-            )
-        } else {
-            let initialTime = initial()
-            LabeledContent(title) {
-                Button(addLabel) {
-                    set(initialTime)
-                }
-            }
         }
     }
 
