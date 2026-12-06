@@ -50,6 +50,12 @@ on:
       GOOGLE_SERVICE_INFO_PLIST:
         description: Base64-encoded Firebase GoogleService-Info.plist
         required: false
+      IOS_DEVELOPMENT_CERTIFICATE_P12:
+        description: Base64-encoded Apple Development certificate (.p12) used to sign the archive
+        required: false
+      IOS_DEVELOPMENT_CERTIFICATE_PASSWORD:
+        description: Password of the Apple Development certificate (.p12)
+        required: false
 
 permissions:
   contents: read
@@ -174,6 +180,49 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+      # Automatic signing archives with an Apple Development identity. Runners
+      # start with an empty keychain, so without this Xcode creates a new
+      # certificate on every delivery (via -allowProvisioningUpdates) until the
+      # team reaches Apple's certificate limit. Importing one long-lived
+      # certificate lets Xcode reuse it. The export step re-signs for
+      # distribution with cloud-managed certificates.
+      - name: Import signing certificate
+        if: inputs.deliver
+        env:
+          CERT_P12: ${{ secrets.IOS_DEVELOPMENT_CERTIFICATE_P12 }}
+          CERT_PASSWORD: ${{ secrets.IOS_DEVELOPMENT_CERTIFICATE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CERT_P12" ]; then
+            echo "::error::IOS_DEVELOPMENT_CERTIFICATE_P12 secret is not set"
+            exit 1
+          fi
+
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password=$(openssl rand -base64 24)
+
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          echo "SIGNING_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+
+          echo "$CERT_P12" | base64 --decode > "$RUNNER_TEMP/development.p12"
+          security import "$RUNNER_TEMP/development.p12" -k "$keychain" -P "$CERT_PASSWORD" \
+            -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/development.p12"
+
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s \
+            -k "$keychain_password" "$keychain" > /dev/null
+          existing_keychains=$(security list-keychains -d user | tr -d '"')
+          # shellcheck disable=SC2086 # keychain paths contain no spaces on runners
+          security list-keychains -d user -s "$keychain" $existing_keychains
+
+          identities=$(security find-identity -v -p codesigning "$keychain")
+          if ! grep -q '"Apple Development:' <<< "$identities"; then
+            echo "::error::No valid Apple Development identity was found in IOS_DEVELOPMENT_CERTIFICATE_P12"
+            exit 1
+          fi
+
       - name: Archive
         if: inputs.deliver
         run: |
@@ -231,9 +280,13 @@ jobs:
             external:"$EXTERNAL" \
             changelog:"$CHANGELOG"
 
-      - name: Remove API key
+      - name: Remove signing material
         if: always() && inputs.deliver
-        run: rm -f "$RUNNER_TEMP/AuthKey.p8"
+        run: |
+          rm -f "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/development.p12"
+          if [ -n "${SIGNING_KEYCHAIN:-}" ]; then
+            security delete-keychain "$SIGNING_KEYCHAIN" || true
+          fi
 
       - name: Remove GoogleService-Info.plist
         if: always()
