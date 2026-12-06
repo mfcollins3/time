@@ -75,7 +75,6 @@ jobs:
     env:
       # Keep in sync with the Xcode version used for local development.
       XCODE_VERSION: "27.2"
-      INTERNAL_GROUP: Internal
       EXTERNAL_GROUP: Early Adopters
     steps:
       - uses: actions/checkout@v7
@@ -270,9 +269,13 @@ jobs:
           CHANGELOG: ${{ inputs.changelog }}
         run: |
           set -euo pipefail
-          groups="$INTERNAL_GROUP"
+          # The Internal group is never named here: it has automatic
+          # distribution enabled in App Store Connect, which gets every build
+          # to it and rejects an explicit assignment ("Builds cannot be
+          # assigned to this internal group").
+          groups=""
           if [ "$EXTERNAL" = "true" ]; then
-            groups="$groups,$EXTERNAL_GROUP"
+            groups="$EXTERNAL_GROUP"
           fi
           bundle exec fastlane beta \
             ipa:"$RUNNER_TEMP/export/Time.ipa" \
