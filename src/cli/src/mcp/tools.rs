@@ -12,9 +12,9 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use super::NakedTimeServer;
+use super::{NakedTimeServer, app};
 use crate::commands::pomodoro::{Bound, Row, parse_instant_arg, parse_pomodoro_id, parse_time_arg};
-use crate::db::{AddOutcome, ListQuery, PageCursor, Pomodoro, UpdateOutcome};
+use crate::db::{AddOutcome, FinishOutcome, ListQuery, PageCursor, Pomodoro, UpdateOutcome};
 use crate::i18n::fl;
 
 const DEFAULT_PAGE_SIZE: u32 = 25;
@@ -63,6 +63,12 @@ pub struct UpdateParams {
     start_time: Option<String>,
     /// The new end time. Same formats as start_time. Omit to keep the current end time.
     end_time: Option<String>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct FinishParams {
+    /// The ID (UUID) of the Pomodoro that `begin_pomodoro` returned.
+    id: String,
 }
 
 /// The form shown to the user to confirm a deletion.
@@ -185,6 +191,63 @@ not before the end. To remove a Pomodoro use delete_pomodoro.",
         Parameters(params): Parameters<UpdateParams>,
     ) -> Result<CallToolResult, McpError> {
         Ok(self.update(params).unwrap_or_else(|e| e))
+    }
+
+    #[tool(
+        description = "Show the Pomodoro timer: a 25 minute countdown that the user starts \
+by clicking Start. Use this when the user wants to do a Pomodoro now. Nothing is recorded \
+until the user clicks Start; the timer then records the Pomodoro and marks it complete when \
+the time is up. Hosts that cannot show the timer only receive a text description.",
+        annotations(
+            title = "Show Pomodoro Timer",
+            read_only_hint = true,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        ),
+        meta = app::model_and_app()
+    )]
+    fn show_pomodoro_timer(&self) -> Result<CallToolResult, McpError> {
+        Ok(Self::timer_result())
+    }
+
+    #[tool(
+        description = "Used by the Pomodoro timer when the user clicks Start: records a \
+Pomodoro that starts now and returns it with `duration_seconds`. Not for direct use; to show \
+the timer call show_pomodoro_timer, and to record a Pomodoro that is already over use \
+add_pomodoro.",
+        annotations(
+            title = "Begin Pomodoro",
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = false,
+            open_world_hint = false
+        ),
+        meta = app::app_only()
+    )]
+    fn begin_pomodoro(&self) -> Result<CallToolResult, McpError> {
+        Ok(self.begin().unwrap_or_else(|e| e))
+    }
+
+    #[tool(
+        description = "Used by the Pomodoro timer when the countdown ends: marks the \
+Pomodoro `id` as completed now. Fails if the Pomodoro is unknown, already finished, or has \
+not run for 25 minutes. Not for direct use; to correct a recorded Pomodoro use \
+update_pomodoro.",
+        annotations(
+            title = "Finish Pomodoro",
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = false,
+            open_world_hint = false
+        ),
+        meta = app::app_only()
+    )]
+    fn finish_pomodoro(
+        &self,
+        Parameters(params): Parameters<FinishParams>,
+    ) -> Result<CallToolResult, McpError> {
+        Ok(self.finish(params).unwrap_or_else(|e| e))
     }
 
     #[tool(
@@ -382,6 +445,51 @@ impl NakedTimeServer {
             .delete_pomodoro(&id)
             .map_err(|e| failure(e.to_string()))?;
         Ok(Self::deletion_result(&id, deleted, String::new()))
+    }
+
+    fn timer_result() -> CallToolResult {
+        let mut result = CallToolResult::success(vec![ContentBlock::text(fl!("mcp-timer-shown"))]);
+        result.structured_content = Some(json!({ "duration_seconds": app::duration().as_secs() }));
+        result
+    }
+
+    fn begin(&self) -> Result<CallToolResult, CallToolResult> {
+        let pomodoro = self
+            .db()
+            .begin_pomodoro()
+            .map_err(|e| failure(e.to_string()))?;
+        let mut row = row_json(&pomodoro);
+        row["duration_seconds"] = json!(app::duration().as_secs());
+        Ok(CallToolResult::structured(row))
+    }
+
+    fn finish(&self, params: FinishParams) -> Result<CallToolResult, CallToolResult> {
+        let id = parse_id(&params.id)?;
+        let outcome = self
+            .db()
+            .finish_pomodoro(&id, jiff::Timestamp::now(), app::minimum())
+            .map_err(|e| failure(e.to_string()))?;
+        match outcome {
+            FinishOutcome::Finished(pomodoro) => {
+                Ok(CallToolResult::structured(row_json(&pomodoro)))
+            }
+            FinishOutcome::NotFound => Err(failure(fl!(
+                "error-pomodoro-not-found",
+                value = id.to_string()
+            ))),
+            FinishOutcome::AlreadyFinished => Err(failure(fl!(
+                "error-mcp-already-finished",
+                value = id.to_string()
+            ))),
+            FinishOutcome::TooEarly => {
+                let minutes = app::duration().as_secs() / 60;
+                Err(failure(fl!(
+                    "error-mcp-finish-too-early",
+                    minutes = minutes,
+                    value = id.to_string()
+                )))
+            }
+        }
     }
 
     fn deletion_result(id: &Uuid, deleted: bool, note: String) -> CallToolResult {

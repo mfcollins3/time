@@ -11,11 +11,13 @@ the CLI, e.g. `feat(cli): add pomodoro stats`.
 
 ## Building and testing
 
-Run these from `src/cli`. CI (`.github/workflows/ci.yml`) runs the first three
-on every pull request that touches `src/cli`, and all of them must pass before
+Run these from `src/cli`. CI (`.github/workflows/ci.yml`) runs all of them on
+every pull request that touches `src/cli`, and all of them must pass before
 committing:
 
 ```bash
+pnpm --dir app typecheck
+pnpm --dir app test
 cargo fmt --check
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
@@ -29,6 +31,10 @@ cargo run -- pomodoro list
 ```
 
 CI builds with `--locked`, so commit `Cargo.lock` with any dependency change.
+Building also needs Node.js and pnpm: `build.rs` runs `pnpm install
+--frozen-lockfile` and `pnpm build` in `app/`, which writes the MCP timer view
+to Cargo's `OUT_DIR`. When changing a view dependency, run `pnpm install` in
+`app/` and commit `pnpm-lock.yaml` with `package.json`.
 On Linux, building requires the ALSA development libraries and pkg-config (`libasound2-dev pkg-config`)
 for alarm playback.
 
@@ -71,6 +77,18 @@ comments are not used for help text. To add a command:
 Commands that print records support `--format table|csv|json` (comfy-table,
 csv, and serde_json). New commands that print records should do the same. See
 `docs/adrs/draft-list-pomodoros-output-formats.md`.
+
+## The Pomodoro timer MCP App
+
+`app/` is a pnpm package (React, TypeScript, Vite, and the
+`@modelcontextprotocol/ext-apps` SDK) that builds the timer view into one HTML
+file. `src/mcp/app.rs` embeds it, serves it as the resource
+`ui://naked-time/pomodoro-timer.html`, and writes the localized strings into its
+`naked-time-strings` script element. The view's text is defined in the `## MCP
+App` section of `time.ftl`; add a key to `strings.ts`, `app.rs`, and the `.ftl`
+file together. The app-only tools `begin_pomodoro` and `finish_pomodoro` back
+the view, and the server enforces the Pomodoro's length. Test the view with
+`pnpm --dir app test`; see `docs/adrs/draft-pomodoro-timer-mcp-app.md`.
 
 ## Localization
 
@@ -126,6 +144,10 @@ binary, also add it to the package metadata and the packaging steps.
 cli/                        Directory containing the Naked Time command line program
 |-- assets/
 |   |-- alarm.mp3           Alarm played when a Pomodoro completes (embedded in the binary)
+|-- app/                    The Pomodoro timer MCP App (React, Vite); built by build.rs
+|   |-- src/                View components, timer logic, and Vitest tests
+|   |-- index.html          Page template with the placeholder for localized strings
+|-- build.rs                Builds app/ with pnpm into OUT_DIR for embedding
 |-- i18n/
 |   |-- en-US/
 |   |   |-- time.ftl        en-US Fluent messages; the fallback for all languages
@@ -135,8 +157,9 @@ cli/                        Directory containing the Naked Time command line pro
 |   |   |-- mod.rs          Declares the command modules
 |   |   |-- pomodoro.rs     The pomodoro start, list, add, update, delete, restore, and purge commands
 |   |-- mcp/
+|   |   |-- app.rs          The timer view resource and the tool metadata that links to it
 |   |   |-- mod.rs          The MCP server type and its server info
-|   |   |-- tools.rs        The five MCP tools (list, get, add, update, delete)
+|   |   |-- tools.rs        The MCP tools (list, get, add, update, delete, and the timer tools)
 |   |   |-- tests.rs        End-to-end tests using an in-process MCP client
 |   |   |-- transport.rs    Serving over stdio and streamable HTTP
 |   |-- db.rs               SQLite database, schema migrations, Pomodoro queries, paging cursor

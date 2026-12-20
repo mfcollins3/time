@@ -96,6 +96,7 @@ configuration file:
 | `add_pomodoro` | Records a completed Pomodoro that you did some other way. |
 | `update_pomodoro` | Changes the start time, the end time, or both. |
 | `delete_pomodoro` | Deletes a Pomodoro. |
+| `show_pomodoro_timer` | Shows a timer that you can use to do a Pomodoro now. See [Run a Pomodoro in the assistant](#run-a-pomodoro-in-the-assistant). |
 
 Times you give the assistant can be a date, a local date and time, or an RFC 3339
 timestamp, as they can with `naked-time pomodoro list`, `add`, and `update`.
@@ -116,3 +117,36 @@ true when you use `naked-time pomodoro delete`. You can bring a deleted Pomodoro
 back with `naked-time pomodoro restore`. The assistant can neither restore a
 deleted Pomodoro nor permanently remove one; only you can, from the command line
 with `naked-time pomodoro purge`.
+
+## Run a Pomodoro in the assistant
+
+Ask the assistant to start a Pomodoro, for example "let's do a Pomodoro". If it
+supports [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview),
+it shows a timer in the conversation:
+
+* A circular progress bar counts down 25 minutes, with the time remaining in the
+  middle.
+* The ring is green for most of the Pomodoro, turns yellow when 20% of the time
+  is left, and turns red when 5% or less is left.
+* Nothing is recorded until you click **Start**. Then the Pomodoro is recorded
+  in your database, just as `naked-time pomodoro start` does.
+* When the time is up, the Pomodoro is recorded as completed and the same alarm
+  sound plays as in the command line program. Click **Start another** to do
+  another one.
+
+If your assistant does not support MCP Apps, it cannot show the timer. Use
+`naked-time pomodoro start` instead.
+
+### Good to know
+
+* **Closing the timer ends the Pomodoro.** There is no cancel button. If you
+  close the timer or the conversation before the time is up, the Pomodoro stays
+  recorded as incomplete, the same as ending `naked-time pomodoro start` early.
+  If the assistant reopens the timer, it picks up a running Pomodoro where it
+  left off.
+* **The alarm may be silent.** Assistants decide whether a timer may play
+  sound. If the alarm cannot play, the timer says so and still records your
+  Pomodoro.
+* **A Pomodoro has to last.** Naked Time only records a Pomodoro as completed
+  once about 25 minutes have passed since you clicked Start, so you cannot finish
+  one early by asking the assistant to.
