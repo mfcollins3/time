@@ -9,6 +9,7 @@ on:
       - src/cli/**
       - .github/workflows/ci.yml
       - .github/workflows/build.yml
+      - scripts/package-mcpb.sh
   push:
     branches:
       - main
@@ -16,6 +17,7 @@ on:
       - src/cli/**
       - .github/workflows/ci.yml
       - .github/workflows/build.yml
+      - scripts/package-mcpb.sh
   workflow_dispatch:
 
 permissions:

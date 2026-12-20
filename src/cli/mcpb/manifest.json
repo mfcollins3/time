@@ -1,0 +1,74 @@
+{
+  "$schema": "https://raw.githubusercontent.com/modelcontextprotocol/mcpb/main/schemas/mcpb-manifest-v0.3.schema.json",
+  "manifest_version": "0.3",
+  "name": "naked-time",
+  "display_name": "Naked Time",
+  "version": "0.1.0",
+  "description": "Record and review your Pomodoros from Claude.",
+  "long_description": "Naked Time is a time management product built around the Pomodoro Technique. This extension lets Claude list, record, update, and delete your Pomodoros.\n\nEverything stays on your computer: Pomodoros are stored in `~/.naked-time/data.db`, and the extension makes no network connections.",
+  "author": {
+    "name": "Michael F. Collins, III",
+    "url": "https://github.com/mfcollins3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mfcollins3/time"
+  },
+  "support": "https://github.com/mfcollins3/time/issues",
+  "icon": "icon.png",
+  "server": {
+    "type": "binary",
+    "entry_point": "server/naked-time",
+    "mcp_config": {
+      "command": "${__dirname}/server/naked-time",
+      "args": ["mcp", "stdio"],
+      "env": {},
+      "platform_overrides": {
+        "win32": {
+          "command": "${__dirname}/server/naked-time.exe"
+        }
+      }
+    }
+  },
+  "tools": [
+    {
+      "name": "list_pomodoros",
+      "description": "List recorded Pomodoros, newest first, one page at a time."
+    },
+    {
+      "name": "get_pomodoro",
+      "description": "Get one Pomodoro by ID."
+    },
+    {
+      "name": "add_pomodoro",
+      "description": "Record a completed Pomodoro that was done outside Naked Time."
+    },
+    {
+      "name": "update_pomodoro",
+      "description": "Change the start time, end time, or both of a recorded Pomodoro."
+    },
+    {
+      "name": "show_pomodoro_timer",
+      "description": "Show an interactive Pomodoro timer."
+    },
+    {
+      "name": "begin_pomodoro",
+      "description": "Used by the timer to record a Pomodoro that starts now."
+    },
+    {
+      "name": "finish_pomodoro",
+      "description": "Used by the timer to mark a Pomodoro as completed."
+    },
+    {
+      "name": "delete_pomodoro",
+      "description": "Delete a Pomodoro by ID."
+    }
+  ],
+  "tools_generated": false,
+  "keywords": ["pomodoro", "productivity", "time", "focus"],
+  "license": "SEE LICENSE IN LICENSE.md",
+  "privacy_policies": [],
+  "compatibility": {
+    "platforms": ["darwin", "win32", "linux"]
+  }
+}

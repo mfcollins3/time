@@ -8,6 +8,8 @@ mod tools;
 pub mod transport;
 
 #[cfg(test)]
+mod manifest_tests;
+#[cfg(test)]
 mod tests;
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
