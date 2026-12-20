@@ -369,7 +369,19 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: naked-time-${{ matrix.target }}
-          path: dist/*
+          path: |
+            dist/*
+            !dist/*.mcpb*
+          retention-days: 7
+          if-no-files-found: error
+
+      # The MCP bundles are separate artifacts so that they are easy to find.
+      - name: Upload MCP bundle artifact
+        if: runner.os != 'Windows' && inputs.tag_name == ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: mcpb-${{ matrix.target }}
+          path: dist/*.mcpb*
           retention-days: 7
           if-no-files-found: error
 
@@ -509,7 +521,18 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: naked-time-x86_64-pc-windows-msvc
-          path: dist/*-x86_64-pc-windows-msvc.*
+          path: |
+            dist/*-x86_64-pc-windows-msvc.*
+            !dist/*.mcpb*
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Upload x64 MCP bundle artifact
+        if: inputs.tag_name == ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: mcpb-x86_64-pc-windows-msvc
+          path: dist/*-x86_64-pc-windows-msvc.mcpb*
           retention-days: 7
           if-no-files-found: error
 
@@ -518,7 +541,18 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: naked-time-aarch64-pc-windows-msvc
-          path: dist/*-aarch64-pc-windows-msvc.*
+          path: |
+            dist/*-aarch64-pc-windows-msvc.*
+            !dist/*.mcpb*
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Upload ARM64 MCP bundle artifact
+        if: inputs.tag_name == ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: mcpb-aarch64-pc-windows-msvc
+          path: dist/*-aarch64-pc-windows-msvc.mcpb*
           retention-days: 7
           if-no-files-found: error
 
