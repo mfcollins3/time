@@ -47,6 +47,8 @@ pub struct Pomodoro {
     pub start_time: String,
     /// `None` if the Pomodoro was cancelled or the program was terminated.
     pub end_time: Option<String>,
+    /// When the Pomodoro was soft deleted; `None` for a live Pomodoro.
+    pub deleted_at: Option<String>,
 }
 
 impl Pomodoro {
@@ -57,13 +59,15 @@ impl Pomodoro {
 
 /// Filters for [`Database::list_pomodoros`]. `since` is inclusive and `until`
 /// is exclusive; both compare against the Pomodoro's start time. `after`
-/// resumes a listing just past the last Pomodoro of a previous page.
+/// resumes a listing just past the last Pomodoro of a previous page. A query
+/// lists the live Pomodoros, or only the soft-deleted ones if `deleted` is set.
 #[derive(Debug, Default, Clone)]
 pub struct ListQuery {
     pub since: Option<Timestamp>,
     pub until: Option<Timestamp>,
     pub limit: Option<u32>,
     pub after: Option<PageCursor>,
+    pub deleted: bool,
 }
 
 /// The cursor text was not produced by [`PageCursor::encode`].
@@ -93,6 +97,9 @@ pub struct PageCursor {
     /// The `until` filter the cursor was issued for.
     #[serde(rename = "u", default, skip_serializing_if = "Option::is_none")]
     until: Option<String>,
+    /// Whether the cursor was issued for a listing of deleted Pomodoros.
+    #[serde(rename = "d", default, skip_serializing_if = "std::ops::Not::not")]
+    deleted: bool,
 }
 
 impl PageCursor {
@@ -113,8 +120,15 @@ impl PageCursor {
     }
 
     /// Whether the cursor was issued for a listing with these filters.
-    pub fn matches(&self, since: Option<Timestamp>, until: Option<Timestamp>) -> bool {
-        self.since == since.map(to_stored) && self.until == until.map(to_stored)
+    pub fn matches(
+        &self,
+        since: Option<Timestamp>,
+        until: Option<Timestamp>,
+        deleted: bool,
+    ) -> bool {
+        self.since == since.map(to_stored)
+            && self.until == until.map(to_stored)
+            && self.deleted == deleted
     }
 }
 
@@ -186,6 +200,7 @@ impl Database {
             public_id: public_id.to_string(),
             start_time: to_stored(start),
             end_time: Some(to_stored(end)),
+            deleted_at: None,
         };
         let inserted = self.conn.execute(
             "INSERT INTO pomodoros (public_id, start_time, end_time) VALUES (?1, ?2, ?3)",
@@ -202,16 +217,16 @@ impl Database {
         }
     }
 
-    /// Returns the live Pomodoros matching `query`, most recent first, paired
-    /// with their row ids. Fetches at most `limit` rows (all if negative).
+    /// Returns the Pomodoros matching `query` (live, or only deleted if
+    /// `query.deleted`), most recent first, paired with their row ids. Fetches at most `limit` rows (all if negative).
     fn select_pomodoros(
         &self,
         query: &ListQuery,
         limit: i64,
     ) -> rusqlite::Result<Vec<(i64, Pomodoro)>> {
         let mut stmt = self.conn.prepare(
-            "SELECT id, public_id, start_time, end_time FROM pomodoros
-             WHERE deleted_at IS NULL
+            "SELECT id, public_id, start_time, end_time, deleted_at FROM pomodoros
+             WHERE (deleted_at IS NOT NULL) = ?6
                AND (?1 IS NULL OR start_time >= ?1) AND (?2 IS NULL OR start_time < ?2)
                AND (?4 IS NULL OR start_time < ?4 OR (start_time = ?4 AND id < ?5))
              ORDER BY start_time DESC, id DESC
@@ -225,6 +240,7 @@ impl Database {
                 limit,
                 after.map(|c| c.start_time.as_str()),
                 after.map(|c| c.row_id),
+                query.deleted,
             ],
             |r| {
                 Ok((
@@ -233,6 +249,7 @@ impl Database {
                         public_id: r.get(1)?,
                         start_time: r.get(2)?,
                         end_time: r.get(3)?,
+                        deleted_at: r.get(4)?,
                     },
                 ))
             },
@@ -240,7 +257,8 @@ impl Database {
         rows.collect()
     }
 
-    /// Returns the live Pomodoros matching `query`, most recent first.
+    /// Returns the Pomodoros matching `query`, most recent first. These are the
+    /// live ones, or only the deleted ones if `query.deleted`.
     pub fn list_pomodoros(&self, query: &ListQuery) -> rusqlite::Result<Vec<Pomodoro>> {
         let limit = query.limit.map_or(-1, i64::from);
         Ok(self
@@ -271,6 +289,7 @@ impl Database {
                 row_id: *row_id,
                 since: query.since.map(to_stored),
                 until: query.until.map(to_stored),
+                deleted: query.deleted,
             }),
             _ => None,
         };
@@ -281,7 +300,7 @@ impl Database {
     pub fn get_pomodoro(&self, public_id: &Uuid) -> rusqlite::Result<Option<Pomodoro>> {
         self.conn
             .query_row(
-                "SELECT public_id, start_time, end_time FROM pomodoros
+                "SELECT public_id, start_time, end_time, deleted_at FROM pomodoros
                  WHERE public_id = ?1 AND deleted_at IS NULL",
                 [public_id.to_string()],
                 |r| {
@@ -289,6 +308,7 @@ impl Database {
                         public_id: r.get(0)?,
                         start_time: r.get(1)?,
                         end_time: r.get(2)?,
+                        deleted_at: r.get(3)?,
                     })
                 },
             )
@@ -841,6 +861,7 @@ mod tests {
             until: t("2026-12-08T00:00:00Z"),
             limit: Some(2),
             after: None,
+            deleted: false,
         };
         let all: Vec<String> = walk(&db, &query).into_iter().flatten().collect();
         assert_eq!(all.len(), 5);
@@ -892,12 +913,110 @@ mod tests {
             until: Some(ts("2026-12-30T00:00:00Z")),
             limit: Some(1),
             after: None,
+            deleted: false,
         };
         let (_, next) = db.list_pomodoros_page(&issued).unwrap();
         let cursor = next.unwrap();
-        assert!(cursor.matches(issued.since, issued.until));
-        assert!(!cursor.matches(None, issued.until));
-        assert!(!cursor.matches(issued.since, None));
-        assert!(!cursor.matches(Some(ts("2026-12-02T00:00:00Z")), issued.until));
+        assert!(cursor.matches(issued.since, issued.until, false));
+        assert!(!cursor.matches(None, issued.until, false));
+        assert!(!cursor.matches(issued.since, None, false));
+        assert!(!cursor.matches(Some(ts("2026-12-02T00:00:00Z")), issued.until, false));
+        assert!(!cursor.matches(issued.since, issued.until, true));
+    }
+
+    fn delete_start(db: &Database, start: &str) {
+        let pid = db
+            .conn
+            .query_row(
+                "SELECT public_id FROM pomodoros WHERE start_time = ?1",
+                [start],
+                |r| r.get::<_, String>(0),
+            )
+            .unwrap();
+        assert!(db.delete_pomodoro(&Uuid::parse_str(&pid).unwrap()).unwrap());
+    }
+
+    #[test]
+    fn list_deleted_returns_only_deleted_newest_first_with_deleted_at() {
+        let db = seeded();
+        delete_start(&db, "2026-12-01T09:00:00.000Z");
+        delete_start(&db, "2026-12-03T09:00:00.000Z");
+        let q = ListQuery {
+            deleted: true,
+            ..Default::default()
+        };
+        let list = db.list_pomodoros(&q).unwrap();
+        assert_eq!(
+            starts(list.clone()),
+            ["2026-12-03T09:00:00.000Z", "2026-12-01T09:00:00.000Z"]
+        );
+        for p in &list {
+            let stamp = p.deleted_at.as_deref().expect("deleted_at should be set");
+            assert!(is_timestamp(stamp), "bad timestamp: {stamp}");
+        }
+        // The live listing is unchanged and carries no deletion time.
+        let live = db.list_pomodoros(&ListQuery::default()).unwrap();
+        assert_eq!(starts(live.clone()), ["2026-12-02T09:00:00.000Z"]);
+        assert_eq!(live[0].deleted_at, None);
+    }
+
+    #[test]
+    fn list_deleted_is_empty_when_nothing_was_deleted() {
+        let q = ListQuery {
+            deleted: true,
+            ..Default::default()
+        };
+        assert!(seeded().list_pomodoros(&q).unwrap().is_empty());
+    }
+
+    #[test]
+    fn list_deleted_honours_filters_and_paging() {
+        let db = seeded_for_paging(6);
+        for day in 1..=5 {
+            delete_start(&db, &format!("2026-12-{day:02}T09:00:00.000Z"));
+        }
+        let q = ListQuery {
+            since: Some(ts("2026-12-02T00:00:00Z")),
+            limit: Some(2),
+            deleted: true,
+            ..Default::default()
+        };
+        let pages = walk(&db, &q);
+        assert_eq!(pages.iter().map(Vec::len).collect::<Vec<_>>(), [2, 2]);
+        let all: Vec<String> = pages.into_iter().flatten().collect();
+        assert_eq!(
+            all,
+            [
+                "2026-12-05T09:00:00.000Z",
+                "2026-12-04T09:00:00.000Z",
+                "2026-12-03T09:00:00.000Z",
+                "2026-12-02T09:00:00.000Z"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_cursor_remembers_whether_it_listed_deleted_pomodoros() {
+        let db = seeded_for_paging(3);
+        for day in 1..=3 {
+            delete_start(&db, &format!("2026-12-{day:02}T09:00:00.000Z"));
+        }
+        let q = ListQuery {
+            limit: Some(1),
+            deleted: true,
+            ..Default::default()
+        };
+        let cursor = db.list_pomodoros_page(&q).unwrap().1.expect("more pages");
+        assert!(cursor.matches(None, None, true));
+        assert!(!cursor.matches(None, None, false));
+        assert_eq!(PageCursor::decode(&cursor.encode()).unwrap(), cursor);
+    }
+
+    #[test]
+    fn get_pomodoro_has_no_deleted_at() {
+        let db = memory();
+        let id = db.start_pomodoro().unwrap();
+        let got = db.get_pomodoro(&public_id(&db, id)).unwrap().unwrap();
+        assert_eq!(got.deleted_at, None);
     }
 }

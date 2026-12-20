@@ -229,7 +229,7 @@ impl NakedTimeServer {
             .map(|text| {
                 let cursor =
                     PageCursor::decode(text).map_err(|_| failure(fl!("error-invalid-cursor")))?;
-                if cursor.matches(since, until) {
+                if cursor.matches(since, until, false) {
                     Ok(cursor)
                 } else {
                     Err(failure(fl!("error-cursor-filter-mismatch")))
@@ -242,6 +242,7 @@ impl NakedTimeServer {
             until,
             limit: Some(limit),
             after,
+            deleted: false,
         };
         let (pomodoros, next) = self
             .db()
