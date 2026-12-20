@@ -92,6 +92,16 @@ appears in `pomodoro list`. Its record is kept in the database rather than erase
 and its ID cannot be used again. Deleting an ID that does not exist is not an
 error.
 
+To see the Pomodoros you have deleted, add `--deleted` to `pomodoro list`:
+
+```sh
+naked-time pomodoro list --deleted
+```
+
+This lists only deleted Pomodoros, newest first, and adds a `Deleted` column with
+when each was deleted (`deleted_at` in CSV and JSON output, in UTC). It works with
+`--format`, `--limit`, `--start-time`, and `--end-time`.
+
 To change when a recorded Pomodoro started or ended, pass its ID (shown in the
 `ID` column of `pomodoro list`) and at least one of `--start-time` or
 `--end-time`:

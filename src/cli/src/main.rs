@@ -119,7 +119,8 @@ fn localize(cmd: ClapCommand, root: bool) -> ClapCommand {
             .mut_arg("end_time", |a| {
                 a.help(fl!("arg-end-time-help"))
                     .value_name(fl!("arg-time-placeholder"))
-            });
+            })
+            .mut_arg("deleted", |a| a.help(fl!("arg-deleted-help")));
     }
     if cmd.get_name() == "delete" {
         cmd = cmd.mut_arg("id", |a| {
@@ -255,6 +256,8 @@ mod tests {
         assert!(text.contains("most recent first"), "{text}");
         assert!(text.contains("--start-time <TIME>"), "{text}");
         assert!(text.contains("--format <FORMAT>"), "{text}");
+        assert!(text.contains("--deleted"), "{text}");
+        assert!(text.contains("Show only deleted Pomodoros"), "{text}");
     }
 
     #[test]
@@ -274,6 +277,21 @@ mod tests {
             ])
             .is_ok()
         );
+        assert!(parse(&["naked-time", "pomodoro", "list", "--deleted"]).is_ok());
+        assert!(
+            parse(&[
+                "naked-time",
+                "pomodoro",
+                "list",
+                "--deleted",
+                "--format",
+                "json",
+                "--limit",
+                "3"
+            ])
+            .is_ok()
+        );
+        assert!(parse(&["naked-time", "pomodoro", "list", "--deleted=maybe"]).is_err());
         assert!(parse(&["naked-time", "pomodoro", "list", "--format", "xml"]).is_err());
         assert!(parse(&["naked-time", "pomodoro", "list", "--limit", "0"]).is_err());
         assert!(
