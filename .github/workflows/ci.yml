@@ -9,6 +9,7 @@ on:
       - src/cli/**
       - .github/workflows/ci.yml
       - .github/workflows/build.yml
+      - scripts/package-mcpb.sh
   push:
     branches:
       - main
@@ -16,6 +17,7 @@ on:
       - src/cli/**
       - .github/workflows/ci.yml
       - .github/workflows/build.yml
+      - scripts/package-mcpb.sh
   workflow_dispatch:
 
 permissions:
@@ -33,6 +35,14 @@ jobs:
         working-directory: src/cli
     steps:
       - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: src/cli/app/package.json
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: src/cli/app/pnpm-lock.yaml
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
@@ -43,6 +53,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes libasound2-dev pkg-config
+      - name: Install view dependencies
+        run: pnpm --dir app install --frozen-lockfile
+      - name: Type-check the view
+        run: pnpm --dir app typecheck
+      - name: Test the view
+        run: pnpm --dir app test
       - name: Check formatting
         run: cargo fmt --check
       - name: Clippy

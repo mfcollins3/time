@@ -4,6 +4,7 @@
 mod commands;
 mod db;
 mod i18n;
+mod mcp;
 
 use std::process::ExitCode;
 
@@ -12,7 +13,10 @@ use clap::{
     Arg, ArgAction, Command as ClapCommand, CommandFactory, FromArgMatches, Parser, Subcommand,
 };
 
-use crate::commands::pomodoro::{AddArgs, DeleteArgs, ListArgs, POMODORO_SECONDS, UpdateArgs};
+use crate::commands::mcp::HttpArgs;
+use crate::commands::pomodoro::{
+    AddArgs, DeleteArgs, ListArgs, POMODORO_SECONDS, PurgeArgs, RestoreArgs, UpdateArgs,
+};
 use crate::i18n::fl;
 
 // User-facing text is not set here. It is applied from the localized
@@ -28,6 +32,14 @@ struct Cli {
 enum Command {
     #[command(subcommand, arg_required_else_help = true)]
     Pomodoro(PomodoroCommand),
+    #[command(subcommand, arg_required_else_help = true)]
+    Mcp(McpCommand),
+}
+
+#[derive(Subcommand)]
+enum McpCommand {
+    Stdio,
+    Http(HttpArgs),
 }
 
 #[derive(Subcommand)]
@@ -35,6 +47,8 @@ enum PomodoroCommand {
     Start,
     List(ListArgs),
     Delete(DeleteArgs),
+    Restore(RestoreArgs),
+    Purge(PurgeArgs),
     Update(UpdateArgs),
     Add(AddArgs),
 }
@@ -49,12 +63,17 @@ fn localize(cmd: ClapCommand, root: bool) -> ClapCommand {
     let about = match cmd.get_name() {
         "naked-time" => Some(fl!("app-about")),
         "pomodoro" => Some(fl!("cmd-pomodoro-about")),
+        "mcp" => Some(fl!("cmd-mcp-about")),
+        "stdio" => Some(fl!("cmd-mcp-stdio-about")),
+        "http" => Some(fl!("cmd-mcp-http-about")),
         "start" => {
             let minutes: u64 = POMODORO_SECONDS / 60;
             Some(fl!("cmd-pomodoro-start-about", minutes = minutes))
         }
         "list" => Some(fl!("cmd-pomodoro-list-about")),
         "delete" => Some(fl!("cmd-pomodoro-delete-about")),
+        "restore" => Some(fl!("cmd-pomodoro-restore-about")),
+        "purge" => Some(fl!("cmd-pomodoro-purge-about")),
         "update" => Some(fl!("cmd-pomodoro-update-about")),
         "add" => Some(fl!("cmd-pomodoro-add-about")),
         _ => None,
@@ -106,13 +125,31 @@ fn localize(cmd: ClapCommand, root: bool) -> ClapCommand {
             .mut_arg("end_time", |a| {
                 a.help(fl!("arg-end-time-help"))
                     .value_name(fl!("arg-time-placeholder"))
-            });
+            })
+            .mut_arg("deleted", |a| a.help(fl!("arg-deleted-help")));
     }
     if cmd.get_name() == "delete" {
         cmd = cmd.mut_arg("id", |a| {
             a.help(fl!("arg-pomodoro-id-help"))
                 .value_name(fl!("arg-pomodoro-id-placeholder"))
         });
+    }
+    if cmd.get_name() == "restore" {
+        cmd = cmd.mut_arg("id", |a| {
+            a.help(fl!("arg-restore-pomodoro-id-help"))
+                .value_name(fl!("arg-pomodoro-id-placeholder"))
+        });
+    }
+    if cmd.get_name() == "purge" {
+        cmd = cmd
+            .mut_arg("ids", |a| {
+                a.help(fl!("arg-purge-pomodoro-id-help"))
+                    .value_name(fl!("arg-pomodoro-id-placeholder"))
+            })
+            .mut_arg("before", |a| {
+                a.help(fl!("arg-purge-before-help"))
+                    .value_name(fl!("arg-time-placeholder"))
+            });
     }
     if cmd.get_name() == "update" {
         cmd = cmd
@@ -148,6 +185,17 @@ fn localize(cmd: ClapCommand, root: bool) -> ClapCommand {
                     .value_name(fl!("arg-pomodoro-id-placeholder"))
             });
     }
+    if cmd.get_name() == "http" {
+        cmd = cmd
+            .mut_arg("port", |a| {
+                a.help(fl!("arg-port-help"))
+                    .value_name(fl!("arg-port-placeholder"))
+            })
+            .mut_arg("host", |a| {
+                a.help(fl!("arg-host-help"))
+                    .value_name(fl!("arg-host-placeholder"))
+            });
+    }
     if root {
         cmd = cmd.disable_version_flag(true).arg(
             Arg::new("version")
@@ -172,8 +220,12 @@ fn main() -> ExitCode {
         Command::Pomodoro(PomodoroCommand::Start) => commands::pomodoro::start(),
         Command::Pomodoro(PomodoroCommand::List(args)) => commands::pomodoro::list(args),
         Command::Pomodoro(PomodoroCommand::Delete(args)) => commands::pomodoro::delete(args),
+        Command::Pomodoro(PomodoroCommand::Restore(args)) => commands::pomodoro::restore(args),
+        Command::Pomodoro(PomodoroCommand::Purge(args)) => commands::pomodoro::purge(args),
         Command::Pomodoro(PomodoroCommand::Update(args)) => commands::pomodoro::update(args),
         Command::Pomodoro(PomodoroCommand::Add(args)) => commands::pomodoro::add(args),
+        Command::Mcp(McpCommand::Stdio) => commands::mcp::stdio(),
+        Command::Mcp(McpCommand::Http(args)) => commands::mcp::http(args),
     };
 
     match result {
@@ -229,6 +281,8 @@ mod tests {
         assert!(text.contains("most recent first"), "{text}");
         assert!(text.contains("--start-time <TIME>"), "{text}");
         assert!(text.contains("--format <FORMAT>"), "{text}");
+        assert!(text.contains("--deleted"), "{text}");
+        assert!(text.contains("Show only deleted Pomodoros"), "{text}");
     }
 
     #[test]
@@ -248,6 +302,21 @@ mod tests {
             ])
             .is_ok()
         );
+        assert!(parse(&["naked-time", "pomodoro", "list", "--deleted"]).is_ok());
+        assert!(
+            parse(&[
+                "naked-time",
+                "pomodoro",
+                "list",
+                "--deleted",
+                "--format",
+                "json",
+                "--limit",
+                "3"
+            ])
+            .is_ok()
+        );
+        assert!(parse(&["naked-time", "pomodoro", "list", "--deleted=maybe"]).is_err());
         assert!(parse(&["naked-time", "pomodoro", "list", "--format", "xml"]).is_err());
         assert!(parse(&["naked-time", "pomodoro", "list", "--limit", "0"]).is_err());
         assert!(
@@ -327,6 +396,29 @@ mod tests {
     }
 
     #[test]
+    fn restore_help_is_localized() {
+        let text = help(&["naked-time", "pomodoro", "restore", "--help"]);
+        assert!(text.contains("Restore a deleted Pomodoro"), "{text}");
+        assert!(text.contains("<ID>"), "{text}");
+    }
+
+    #[test]
+    fn restore_arguments_parse_and_validate() {
+        let parse = |args: &[&str]| localized_command().try_get_matches_from(args);
+        assert!(
+            parse(&[
+                "naked-time",
+                "pomodoro",
+                "restore",
+                "0198f2a4-7b3c-7d5e-9a1b-2c3d4e5f6a7b"
+            ])
+            .is_ok()
+        );
+        assert!(parse(&["naked-time", "pomodoro", "restore"]).is_err());
+        assert!(parse(&["naked-time", "pomodoro", "restore", "nope"]).is_err());
+    }
+
+    #[test]
     fn update_help_is_localized() {
         let text = help(&["naked-time", "pomodoro", "update", "--help"]);
         assert!(text.contains("Change the start or end time"), "{text}");
@@ -360,5 +452,89 @@ mod tests {
         assert!(parse(&with(&[id, "--end-time", "2026-12-01"])).is_err());
         assert!(parse(&with(&["nope", "--end-time", "2026-12-01T09:25"])).is_err());
         assert!(parse(&with(&["--end-time", "2026-12-01T09:25"])).is_err());
+    }
+
+    #[test]
+    fn mcp_help_is_localized() {
+        let text = help(&["naked-time", "mcp", "--help"]);
+        assert!(text.contains("Model Context Protocol"), "{text}");
+        assert!(text.contains("stdio"), "{text}");
+        assert!(text.contains("http"), "{text}");
+        let text = help(&["naked-time", "mcp", "http", "--help"]);
+        assert!(text.contains("--port <PORT>"), "{text}");
+        assert!(text.contains("--host <ADDRESS>"), "{text}");
+        assert!(text.contains("PORT environment variable"), "{text}");
+    }
+
+    #[test]
+    fn purge_help_is_localized() {
+        let text = help(&["naked-time", "pomodoro", "purge", "--help"]);
+        assert!(
+            text.contains("Permanently remove deleted Pomodoros"),
+            "{text}"
+        );
+        assert!(text.contains("[ID]..."), "{text}");
+        assert!(text.contains("--before <TIME>"), "{text}");
+        assert!(text.contains("cannot be undone"), "{text}");
+    }
+
+    #[test]
+    fn purge_arguments_parse_and_validate() {
+        let parse = |extra: &[&str]| {
+            let mut args = vec!["naked-time", "pomodoro", "purge"];
+            args.extend_from_slice(extra);
+            localized_command().try_get_matches_from(args)
+        };
+        let a = "0198f2a4-7b3c-7d5e-9a1b-2c3d4e5f6a7b";
+        let b = "0198f2a4-7b3c-7d5e-9a1b-2c3d4e5f6a7c";
+        assert!(parse(&[]).is_ok());
+        assert!(parse(&[a]).is_ok());
+        assert!(parse(&[a, b]).is_ok());
+        assert!(parse(&["--before", "2026-12-01"]).is_ok());
+        assert!(parse(&["--before", "2026-12-01T09:30:00Z"]).is_ok());
+        assert!(parse(&["nope"]).is_err());
+        assert!(parse(&["--before", "yesterday"]).is_err());
+        assert!(parse(&["--before"]).is_err());
+        assert!(parse(&[a, "--before", "2026-12-01"]).is_err());
+    }
+
+    #[test]
+    fn mcp_requires_a_subcommand() {
+        let parse = |args: &[&str]| localized_command().try_get_matches_from(args);
+        assert!(parse(&["naked-time", "mcp"]).is_err());
+        assert!(parse(&["naked-time", "mcp", "stdio"]).is_ok());
+        assert!(parse(&["naked-time", "mcp", "carrier-pigeon"]).is_err());
+    }
+
+    #[test]
+    fn the_mcpb_manifest_launches_a_command_that_parses() {
+        let manifest: serde_json::Value =
+            serde_json::from_str(include_str!("../mcpb/manifest.json")).unwrap();
+        let mut args = vec!["naked-time".to_string()];
+        args.extend(
+            manifest["server"]["mcp_config"]["args"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|arg| arg.as_str().unwrap().to_string()),
+        );
+        assert!(localized_command().try_get_matches_from(args).is_ok());
+    }
+
+    #[test]
+    fn mcp_http_arguments_parse_and_validate() {
+        let parse = |extra: &[&str]| {
+            let mut args = vec!["naked-time", "mcp", "http"];
+            args.extend_from_slice(extra);
+            localized_command().try_get_matches_from(args)
+        };
+        assert!(parse(&[]).is_ok());
+        assert!(parse(&["--port", "8080"]).is_ok());
+        assert!(parse(&["--port", "0"]).is_ok());
+        assert!(parse(&["--host", "0.0.0.0", "--port", "9000"]).is_ok());
+        assert!(parse(&["--host", "::1"]).is_ok());
+        assert!(parse(&["--port", "abc"]).is_err());
+        assert!(parse(&["--port", "70000"]).is_err());
+        assert!(parse(&["--host", "nope"]).is_err());
     }
 }

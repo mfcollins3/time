@@ -1,0 +1,82 @@
+// Copyright 2026 Michael F. Collins, III
+// Licensed under the Naked Time license. See LICENSE.md for details.
+
+import type { McpUiHostContext } from "@modelcontextprotocol/ext-apps";
+import { useApp, useHostStyles, useViewState } from "@modelcontextprotocol/ext-apps/react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import alarmUrl from "../../assets/alarm.mp3?inline";
+import { EMPTY_SAVED, PomodoroTimer, type Saved } from "./PomodoroTimer";
+import { loadStrings } from "./strings";
+
+/** A `?duration=SECONDS` override, honored only by the dev server. */
+function devDuration(): number | undefined {
+  if (!import.meta.env.DEV) return undefined;
+  const value = Number(new URLSearchParams(location.search).get("duration"));
+  return Number.isFinite(value) && value > 0 ? value : undefined;
+}
+
+export function App() {
+  const strings = useMemo(() => loadStrings(), []);
+  const [hostContext, setHostContext] = useState<McpUiHostContext | undefined>();
+
+  const { app, error } = useApp({
+    appInfo: { name: "Naked Time Pomodoro Timer", version: "1.0.0" },
+    capabilities: {},
+    onAppCreated: (created) => {
+      created.onhostcontextchanged = (ctx) => setHostContext((prev) => ({ ...prev, ...ctx }));
+    },
+  });
+
+  useEffect(() => {
+    if (app) setHostContext((prev) => ({ ...app.getHostContext(), ...prev }));
+  }, [app]);
+
+  useHostStyles(app, hostContext);
+  const [saved, setSaved] = useViewState<Saved>(app, EMPTY_SAVED);
+
+  const begin = useCallback(async () => {
+    const result = await app!.callServerTool({ name: "begin_pomodoro", arguments: {} });
+    const data = result.structuredContent as
+      | { id?: string; duration_seconds?: number }
+      | undefined;
+    if (result.isError || !data?.id || !data.duration_seconds) {
+      throw new Error("begin_pomodoro failed");
+    }
+    return { id: data.id, durationSeconds: data.duration_seconds };
+  }, [app]);
+
+  const finish = useCallback(
+    async (id: string) => {
+      const result = await app!.callServerTool({ name: "finish_pomodoro", arguments: { id } });
+      if (result.isError) throw new Error("finish_pomodoro failed");
+    },
+    [app],
+  );
+
+  const createAudio = useCallback(() => new Audio(alarmUrl), []);
+
+  const insets = hostContext?.safeAreaInsets;
+  const style = insets
+    ? { padding: `${insets.top}px ${insets.right}px ${insets.bottom}px ${insets.left}px` }
+    : undefined;
+
+  if (error) {
+    return <p className="error">{error.message}</p>;
+  }
+  if (!app) {
+    return <p className="connecting">{strings.connecting}</p>;
+  }
+  return (
+    <div style={style}>
+      <PomodoroTimer
+        begin={begin}
+        finish={finish}
+        saved={saved}
+        onSave={setSaved}
+        strings={strings}
+        createAudio={createAudio}
+        durationOverride={devDuration()}
+      />
+    </div>
+  );
+}

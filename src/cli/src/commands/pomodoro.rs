@@ -17,7 +17,7 @@ use jiff::{Timestamp, civil};
 use serde::Serialize;
 use uuid::Uuid;
 
-use crate::db::{self, AddOutcome, ListQuery, Pomodoro, UpdateOutcome};
+use crate::db::{self, AddOutcome, ListQuery, Pomodoro, PurgeFilter, UpdateOutcome};
 use crate::i18n::fl;
 
 pub(crate) const POMODORO_SECONDS: u64 = 25 * 60;
@@ -93,6 +93,64 @@ pub fn parse_pomodoro_id(input: &str) -> Result<Uuid, String> {
 /// Deletes a Pomodoro. Deleting an ID that does not exist is not an error.
 pub fn delete(args: DeleteArgs) -> Result<(), Box<dyn Error>> {
     db::Database::open_default()?.delete_pomodoro(&args.id)?;
+    Ok(())
+}
+
+#[derive(Args)]
+pub struct RestoreArgs {
+    /// ID of the deleted Pomodoro to restore.
+    #[arg(value_parser = parse_pomodoro_id)]
+    pub id: Uuid,
+}
+
+/// Restores a deleted Pomodoro. Fails if there is no deleted Pomodoro with the
+/// ID.
+pub fn restore(args: RestoreArgs) -> Result<(), Box<dyn Error>> {
+    if db::Database::open_default()?.restore_pomodoro(&args.id)? {
+        Ok(())
+    } else {
+        Err(fl!("error-pomodoro-not-deleted", value = args.id.to_string()).into())
+    }
+}
+
+#[derive(Args)]
+pub struct PurgeArgs {
+    /// IDs of the deleted Pomodoros to purge. Purges every deleted Pomodoro if
+    /// there are none.
+    #[arg(value_parser = parse_pomodoro_id, conflicts_with = "before")]
+    pub ids: Vec<Uuid>,
+    /// Only purge Pomodoros deleted before this time.
+    #[arg(long, value_parser = parse_time_arg)]
+    pub before: Option<TimeArg>,
+}
+
+/// Permanently removes deleted Pomodoros. This cannot be undone. Live
+/// Pomodoros, and IDs that are unknown or not deleted, are left alone.
+pub fn purge(args: PurgeArgs) -> Result<(), Box<dyn Error>> {
+    purge_with(
+        &db::Database::open_default()?,
+        args,
+        &TimeZone::system(),
+        &mut stdout().lock(),
+    )
+}
+
+/// Purges from `database` and reports how many Pomodoros were removed.
+fn purge_with(
+    database: &db::Database,
+    args: PurgeArgs,
+    tz: &TimeZone,
+    out: &mut impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let filter = match args.before {
+        Some(before) => PurgeFilter::DeletedBefore(before.resolve(tz, Bound::Start)?),
+        None if args.ids.is_empty() => PurgeFilter::All,
+        None => PurgeFilter::Ids(args.ids),
+    };
+    match database.purge_pomodoros(&filter)? {
+        0 => writeln!(out, "{}", fl!("pomodoro-purge-none"))?,
+        count => writeln!(out, "{}", fl!("pomodoro-purge-summary", count = count))?,
+    }
     Ok(())
 }
 
@@ -318,9 +376,13 @@ pub struct ListArgs {
     /// Only show Pomodoros started before this time.
     #[arg(long, value_parser = parse_time_arg)]
     pub end_time: Option<TimeArg>,
+    /// Show only deleted Pomodoros.
+    #[arg(long)]
+    pub deleted: bool,
 }
 
-/// Prints recorded Pomodoros, most recent first.
+/// Prints recorded Pomodoros, most recent first. With `--deleted`, prints only
+/// the deleted ones.
 pub fn list(args: ListArgs) -> Result<(), Box<dyn Error>> {
     let tz = TimeZone::system();
     let since = args
@@ -342,8 +404,16 @@ pub fn list(args: ListArgs) -> Result<(), Box<dyn Error>> {
         since,
         until,
         limit: args.limit,
+        after: None,
+        deleted: args.deleted,
     })?;
-    render(&pomodoros, args.format, &tz, &mut stdout().lock())
+    render(
+        &pomodoros,
+        args.format,
+        args.deleted,
+        &tz,
+        &mut stdout().lock(),
+    )
 }
 
 /// Parses a point in time: a local date and time or an RFC 3339 timestamp. A
@@ -439,6 +509,7 @@ pub fn add(args: AddArgs) -> Result<(), Box<dyn Error>> {
         AddOutcome::Added(pomodoro) => render(
             std::slice::from_ref(&pomodoro),
             args.format,
+            false,
             &tz,
             &mut stdout().lock(),
         ),
@@ -450,11 +521,14 @@ pub fn add(args: AddArgs) -> Result<(), Box<dyn Error>> {
 
 /// The fixed, unlocalized shape of a Pomodoro in CSV and JSON output.
 #[derive(Serialize)]
-struct Row<'a> {
-    id: &'a str,
-    start_time: &'a str,
-    end_time: Option<&'a str>,
-    status: &'static str,
+pub(crate) struct Row<'a> {
+    pub(crate) id: &'a str,
+    pub(crate) start_time: &'a str,
+    pub(crate) end_time: Option<&'a str>,
+    pub(crate) status: &'static str,
+    /// Present only for a deleted Pomodoro.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) deleted_at: Option<&'a str>,
 }
 
 impl<'a> From<&'a Pomodoro> for Row<'a> {
@@ -468,28 +542,40 @@ impl<'a> From<&'a Pomodoro> for Row<'a> {
             } else {
                 "incomplete"
             },
+            deleted_at: p.deleted_at.as_deref(),
         }
     }
 }
 
+/// Writes `pomodoros` in `format`. `deleted` marks a listing of deleted
+/// Pomodoros, which gets an extra deletion time column or field.
 fn render(
     pomodoros: &[Pomodoro],
     format: OutputFormat,
+    deleted: bool,
     tz: &TimeZone,
     out: &mut impl Write,
 ) -> Result<(), Box<dyn Error>> {
     match format {
-        OutputFormat::Table => render_table(pomodoros, tz, out),
+        OutputFormat::Table => render_table(pomodoros, deleted, tz, out),
         OutputFormat::Csv => {
             let mut writer = csv::Writer::from_writer(out);
-            writer.write_record(["id", "start_time", "end_time", "status"])?;
+            let mut header = vec!["id", "start_time", "end_time", "status"];
+            if deleted {
+                header.push("deleted_at");
+            }
+            writer.write_record(header)?;
             for row in pomodoros.iter().map(Row::from) {
-                writer.write_record([
+                let mut record = vec![
                     row.id,
                     row.start_time,
                     row.end_time.unwrap_or(""),
                     row.status,
-                ])?;
+                ];
+                if deleted {
+                    record.push(row.deleted_at.unwrap_or(""));
+                }
+                writer.write_record(record)?;
             }
             writer.flush()?;
             Ok(())
@@ -518,23 +604,33 @@ fn local_time(stored: &str, tz: &TimeZone) -> String {
 
 fn render_table(
     pomodoros: &[Pomodoro],
+    deleted: bool,
     tz: &TimeZone,
     out: &mut impl Write,
 ) -> Result<(), Box<dyn Error>> {
     if pomodoros.is_empty() {
-        writeln!(out, "{}", fl!("pomodoro-list-empty"))?;
+        let message = if deleted {
+            fl!("pomodoro-list-empty-deleted")
+        } else {
+            fl!("pomodoro-list-empty")
+        };
+        writeln!(out, "{message}")?;
         return Ok(());
     }
     let mut table = Table::new();
     table.load_style(NOTHING);
-    table.set_header([
+    let mut header = vec![
         fl!("pomodoro-list-header-id"),
         fl!("pomodoro-list-header-start"),
         fl!("pomodoro-list-header-end"),
         fl!("pomodoro-list-header-status"),
-    ]);
+    ];
+    if deleted {
+        header.push(fl!("pomodoro-list-header-deleted"));
+    }
+    table.set_header(header);
     for p in pomodoros {
-        table.add_row([
+        let mut row = vec![
             p.public_id.clone(),
             local_time(&p.start_time, tz),
             p.end_time
@@ -545,7 +641,15 @@ fn render_table(
             } else {
                 fl!("pomodoro-status-incomplete")
             },
-        ]);
+        ];
+        if deleted {
+            row.push(
+                p.deleted_at
+                    .as_deref()
+                    .map_or_else(String::new, |t| local_time(t, tz)),
+            );
+        }
+        table.add_row(row);
     }
     writeln!(out, "{table}")?;
     Ok(())
@@ -554,6 +658,89 @@ fn render_table(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn memory() -> db::Database {
+        db::Database::open(std::path::Path::new(":memory:")).unwrap()
+    }
+
+    /// Adds a Pomodoro and soft deletes it if `deleted`; returns its ID.
+    fn seed(database: &db::Database, deleted: bool) -> Uuid {
+        let id = Uuid::now_v7();
+        let start = "2026-12-01T09:00:00Z".parse().unwrap();
+        let end = "2026-12-01T09:25:00Z".parse().unwrap();
+        database.add_pomodoro(&id, start, end).unwrap();
+        if deleted {
+            database.delete_pomodoro(&id).unwrap();
+        }
+        id
+    }
+
+    fn purge_output(database: &db::Database, args: PurgeArgs) -> String {
+        let mut out = Vec::new();
+        purge_with(database, args, &TimeZone::UTC, &mut out).unwrap();
+        String::from_utf8(out).unwrap()
+    }
+
+    fn purge_args(ids: Vec<Uuid>, before: Option<&str>) -> PurgeArgs {
+        PurgeArgs {
+            ids,
+            before: before.map(|b| parse_time_arg(b).unwrap()),
+        }
+    }
+
+    #[test]
+    fn purge_with_nothing_deleted_says_so() {
+        let database = memory();
+        seed(&database, false);
+        let text = purge_output(&database, purge_args(vec![], None));
+        assert_eq!(text, "No deleted Pomodoros to purge.\n");
+    }
+
+    #[test]
+    fn purge_reports_the_singular_and_plural_counts() {
+        let database = memory();
+        seed(&database, true);
+        assert_eq!(
+            purge_output(&database, purge_args(vec![], None)),
+            "Purged 1 deleted Pomodoro.\n"
+        );
+        seed(&database, true);
+        seed(&database, true);
+        assert_eq!(
+            purge_output(&database, purge_args(vec![], None)),
+            "Purged 2 deleted Pomodoros.\n"
+        );
+    }
+
+    #[test]
+    fn purge_by_id_leaves_other_pomodoros_alone() {
+        let database = memory();
+        let target = seed(&database, true);
+        let other = seed(&database, true);
+        let live = seed(&database, false);
+        let text = purge_output(&database, purge_args(vec![target, live], None));
+        assert_eq!(text, "Purged 1 deleted Pomodoro.\n");
+        assert!(!database.restore_pomodoro(&target).unwrap());
+        assert!(database.restore_pomodoro(&other).unwrap());
+        assert!(database.get_pomodoro(&live).unwrap().is_some());
+    }
+
+    #[test]
+    fn purge_before_a_past_time_keeps_recent_deletions() {
+        let database = memory();
+        let id = seed(&database, true);
+        let text = purge_output(&database, purge_args(vec![], Some("2000-01-01")));
+        assert_eq!(text, "No deleted Pomodoros to purge.\n");
+        assert!(database.restore_pomodoro(&id).unwrap());
+    }
+
+    #[test]
+    fn purge_before_a_future_time_removes_all_deletions() {
+        let database = memory();
+        seed(&database, true);
+        let text = purge_output(&database, purge_args(vec![], Some("2999-01-01")));
+        assert_eq!(text, "Purged 1 deleted Pomodoro.\n");
+    }
 
     #[test]
     fn parses_pomodoro_ids_case_insensitively() {
@@ -599,19 +786,83 @@ mod tests {
                 public_id: "b".into(),
                 start_time: "2026-12-02T14:30:00.000Z".into(),
                 end_time: None,
+                deleted_at: None,
             },
             Pomodoro {
                 public_id: "a".into(),
                 start_time: "2026-12-01T14:30:00.000Z".into(),
                 end_time: Some("2026-12-01T14:55:00.000Z".into()),
+                deleted_at: None,
             },
         ]
     }
 
+    fn sample_deleted() -> Vec<Pomodoro> {
+        let mut list = sample();
+        list[0].deleted_at = Some("2026-12-03T10:00:00.000Z".into());
+        list[1].deleted_at = Some("2026-12-04T11:15:00.000Z".into());
+        list
+    }
+
     fn rendered(format: OutputFormat, tz: &TimeZone, list: &[Pomodoro]) -> String {
         let mut out = Vec::new();
-        render(list, format, tz, &mut out).unwrap();
+        render(list, format, false, tz, &mut out).unwrap();
         String::from_utf8(out).unwrap()
+    }
+
+    fn rendered_deleted(format: OutputFormat, tz: &TimeZone, list: &[Pomodoro]) -> String {
+        let mut out = Vec::new();
+        render(list, format, true, tz, &mut out).unwrap();
+        String::from_utf8(out).unwrap()
+    }
+
+    #[test]
+    fn deleted_csv_adds_a_utc_deleted_at_column() {
+        let text = rendered_deleted(OutputFormat::Csv, &TimeZone::UTC, &sample_deleted());
+        assert_eq!(
+            text,
+            "id,start_time,end_time,status,deleted_at\n\
+             b,2026-12-02T14:30:00.000Z,,incomplete,2026-12-03T10:00:00.000Z\n\
+             a,2026-12-01T14:30:00.000Z,2026-12-01T14:55:00.000Z,completed,2026-12-04T11:15:00.000Z\n"
+        );
+    }
+
+    #[test]
+    fn deleted_json_includes_deleted_at_and_live_json_omits_it() {
+        let text = rendered_deleted(OutputFormat::Json, &TimeZone::UTC, &sample_deleted());
+        let value: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(value[0]["deleted_at"], "2026-12-03T10:00:00.000Z");
+        assert_eq!(value[1]["deleted_at"], "2026-12-04T11:15:00.000Z");
+
+        let text = rendered(OutputFormat::Json, &TimeZone::UTC, &sample());
+        let value: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert!(value[0].get("deleted_at").is_none(), "{text}");
+    }
+
+    #[test]
+    fn deleted_table_shows_a_local_deleted_column() {
+        let tz = TimeZone::fixed(jiff::tz::offset(-5));
+        let text = rendered_deleted(OutputFormat::Table, &tz, &sample_deleted());
+        assert!(text.contains("Deleted"), "{text}");
+        assert!(text.contains("2026-12-03 05:00:00"), "{text}");
+        assert!(text.contains("2026-12-04 06:15:00"), "{text}");
+
+        let live = rendered(OutputFormat::Table, &tz, &sample());
+        assert!(!live.contains("Deleted"), "{live}");
+    }
+
+    #[test]
+    fn empty_deleted_output_per_format() {
+        let tz = TimeZone::UTC;
+        assert_eq!(
+            rendered_deleted(OutputFormat::Csv, &tz, &[]),
+            "id,start_time,end_time,status,deleted_at\n"
+        );
+        assert_eq!(rendered_deleted(OutputFormat::Json, &tz, &[]).trim(), "[]");
+        assert_eq!(
+            rendered_deleted(OutputFormat::Table, &tz, &[]),
+            "No deleted Pomodoros.\n"
+        );
     }
 
     #[test]

@@ -17,6 +17,12 @@ name: build
 #
 # The Windows binaries are compiled by the `build` job and signed and packaged
 # by the `windows` job, because the signing action does not run on ARM runners.
+#
+# Every target also gets an MCP bundle (`.mcpb`) for Claude Desktop. The bundle
+# is built from the already signed binary. The MCPB manifest cannot select a
+# binary by CPU architecture, so there is one bundle per target. The bundles
+# themselves are not signed: `mcpb sign` needs a PEM private key, which Azure
+# Artifact Signing does not release.
 
 on:
   workflow_call:
@@ -99,6 +105,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: src/cli/app/package.json
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: src/cli/app/pnpm-lock.yaml
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
@@ -219,6 +233,24 @@ jobs:
           tar czf "$name.tar.gz" "$name"
           rm -rf "$name"
 
+      - uses: pnpm/action-setup@v4
+        if: runner.os != 'Windows'
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v5
+        if: runner.os != 'Windows'
+        with:
+          node-version: lts/*
+
+      - name: Build MCP bundle
+        if: runner.os != 'Windows'
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.name }}
+          TARGET: ${{ matrix.target }}
+        run: scripts/package-mcpb.sh "$TARGET" "src/cli/target/$TARGET/release/naked-time" "$VERSION" dist
+
       - name: Build macOS installer package
         if: runner.os == 'macOS' && inputs.sign_macos
         shell: bash
@@ -337,7 +369,19 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: naked-time-${{ matrix.target }}
-          path: dist/*
+          path: |
+            dist/*
+            !dist/*.mcpb*
+          retention-days: 7
+          if-no-files-found: error
+
+      # The MCP bundles are separate artifacts so that they are easy to find.
+      - name: Upload MCP bundle artifact
+        if: runner.os != 'Windows' && inputs.tag_name == ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: mcpb-${{ matrix.target }}
+          path: dist/*.mcpb*
           retention-days: 7
           if-no-files-found: error
 
@@ -437,6 +481,14 @@ jobs:
             echo "name=v$version-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
           fi
 
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: lts/*
+
       - name: Package
         shell: bash
         env:
@@ -454,6 +506,12 @@ jobs:
               rm -rf "$name"
               sha256sum "$name.zip" > "$name.zip.sha256"
             )
+            scripts/package-mcpb.sh "$target" "bin/$target/naked-time.exe" "$VERSION" dist
+            (
+              cd dist
+              mcpb="naked-time-${VERSION}-${target}.mcpb"
+              sha256sum "$mcpb" > "$mcpb.sha256"
+            )
           done
           ls -l dist
 
@@ -463,7 +521,18 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: naked-time-x86_64-pc-windows-msvc
-          path: dist/*-x86_64-pc-windows-msvc.zip*
+          path: |
+            dist/*-x86_64-pc-windows-msvc.*
+            !dist/*.mcpb*
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Upload x64 MCP bundle artifact
+        if: inputs.tag_name == ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: mcpb-x86_64-pc-windows-msvc
+          path: dist/*-x86_64-pc-windows-msvc.mcpb*
           retention-days: 7
           if-no-files-found: error
 
@@ -472,7 +541,18 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: naked-time-aarch64-pc-windows-msvc
-          path: dist/*-aarch64-pc-windows-msvc.zip*
+          path: |
+            dist/*-aarch64-pc-windows-msvc.*
+            !dist/*.mcpb*
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Upload ARM64 MCP bundle artifact
+        if: inputs.tag_name == ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: mcpb-aarch64-pc-windows-msvc
+          path: dist/*-aarch64-pc-windows-msvc.mcpb*
           retention-days: 7
           if-no-files-found: error
 

@@ -7,6 +7,7 @@
 *.code-workspace    text eol=lf
 *.css               text eol=lf
 *.ftl               text eol=lf
+*.html              text eol=lf
 *.ico               binary
 *.js                text eol=lf
 *.json              text eol=lf
@@ -14,6 +15,7 @@
 *.md                text eol=lf
 *.mdx               text eol=lf
 *.mjs               text eol=lf
+*.mcpb              binary
 *.mp3               binary
 *.plist             text eol=lf
 *.png               binary
@@ -24,6 +26,7 @@
 *.svg               text eol=lf
 *.swift             text eol=lf
 *.tmpl              text eol=lf
+*.tsx               text eol=lf
 *.toml              text eol=lf
 *.txt               text eol=lf
 *.ts                text eol=lf
