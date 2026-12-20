@@ -10,14 +10,17 @@ let buildNumber = Environment.buildNumber.getString(default: "1")
 let project = Project(
     name: "Time",
     organizationName: "Naked Software, LLC",
+    packages: [
+        .package(
+            url: "https://github.com/SimplyDanny/SwiftLintPlugins",
+            exact: "0.65.1"
+        )
+    ],
     settings: .settings(
         base: SettingsDictionary()
-            .automaticCodeSigning(devTeam: "NZXG7K5N83")
-            .appleGenericVersioningSystem()
-            .currentProjectVersion(buildNumber)
             .merging([
+                "ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS": true,
                 "ENABLE_USER_SCRIPT_SANDBOXING": true,
-                "MARKETING_VERSION": "0.1.0", // x-release-please-version
                 "STRING_CATALOG_GENERATE_SYMBOLS": true
             ]) { _, new in new },
         configurations: [
@@ -63,51 +66,28 @@ let project = Project(
             dependencies: [
                 .external(name: "FirebaseAnalyticsCore"),
                 .external(name: "FirebaseCrashlytics"),
-                .target(name: "TimeShare"),
+                .package(product: "SwiftLintBuildToolPlugin", type: .plugin),
+                .external(name: "TimeShare"),
                 .target(name: "TimeWatch"),
                 .target(name: "TimeWidgetExtension")
             ],
             settings: .settings(
-                base: [
-                    "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
-                    "ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS": true,
-                    "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
-                    "ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS": true,
-                    // Crashlytics needs dSYMs to symbolicate crashes, including
-                    // crashes in debug builds.
-                    "DEBUG_INFORMATION_FORMAT": "dwarf-with-dsym",
-                    // Firebase and GoogleUtilities rely on Objective-C categories
-                    // (e.g. `NSData+GULGzip`), which are stripped without -ObjC.
-                    "OTHER_LDFLAGS": ["$(inherited)", "-ObjC"]
-                ],
-                configurations: [
-                    .debug(name: .debug),
-                    .release(name: .release)
-                ]
-            )
-        ),
-        .target(
-            name: "TimeShare",
-            destinations: [
-                .appleWatch,
-                .iPad,
-                .iPhone
-            ],
-            product: .framework,
-            bundleId: "software.naked.time.share",
-            deploymentTargets: .multiplatform(iOS: "27.0", watchOS: "27.0"),
-            sources: [
-                "TimeShare/Sources/**"
-            ],
-            settings: .settings(
-                base: [
-                    "APPLICATION_EXTENSION_API_ONLY": true,
-                    "ENABLE_MODULE_VERIFIER": true,
-                    "MODULE_VERIFIER_SUPPORTED_LANGUAGE_STANDARDS": [
-                        "gnu11",
-                        "gnu++14"
-                    ]
-                ],
+                base: SettingsDictionary()
+                    .automaticCodeSigning(devTeam: "NZXG7K5N83")
+                    .appleGenericVersioningSystem()
+                    .currentProjectVersion(buildNumber)
+                    .merging([
+                        "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
+                        "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
+                        "ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS": true,
+                        // Crashlytics needs dSYMs to symbolicate crashes, including
+                        // crashes in debug builds.
+                        "DEBUG_INFORMATION_FORMAT": "dwarf-with-dsym",
+                        "MARKETING_VERSION": "0.1.0", // x-release-please-version
+                        // Firebase and GoogleUtilities rely on Objective-C categories
+                        // (e.g. `NSData+GULGzip`), which are stripped without -ObjC.
+                        "OTHER_LDFLAGS": ["$(inherited)", "-ObjC"]
+                    ]) { _, new in new },
                 configurations: [
                     .debug(name: .debug),
                     .release(name: .release)
@@ -138,12 +118,18 @@ let project = Project(
                 "TimeWatch/Resources/**"
             ],
             dependencies: [
-                .target(name: "TimeShare")
+                .package(product: "SwiftLintBuildToolPlugin", type: .plugin),
+                .external(name: "TimeShare")
             ],
             settings: .settings(
-                base: [
-                    "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon"
-                ],
+                base: SettingsDictionary()
+                    .automaticCodeSigning(devTeam: "NZXG7K5N83")
+                    .appleGenericVersioningSystem()
+                    .currentProjectVersion(buildNumber)
+                    .merging([
+                        "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
+                        "MARKETING_VERSION": "0.1.0", // x-release-please-version
+                    ]) { _, new in new },
                 configurations: [
                     .debug(name: .debug),
                     .release(name: .release)
@@ -174,8 +160,22 @@ let project = Project(
                 "TimeWidgetExtension/Resources/**"
             ],
             dependencies: [
-                .target(name: "TimeShare")
-            ]
+                .package(product: "SwiftLintBuildToolPlugin", type: .plugin),
+                .external(name: "TimeShare")
+            ],
+            settings: .settings(
+                base: SettingsDictionary()
+                    .automaticCodeSigning(devTeam: "NZXG7K5N83")
+                    .appleGenericVersioningSystem()
+                    .currentProjectVersion(buildNumber)
+                    .merging([
+                        "MARKETING_VERSION": "0.1.0", // x-release-please-version
+                    ]) { _, new in new },
+                configurations: [
+                    .debug(name: .debug),
+                    .release(name: .release)
+                ]
+            )
         ),
         .target(
             name: "TimeTests",
@@ -190,8 +190,9 @@ let project = Project(
                 "TimeTests/Sources/**"
             ],
             dependencies: [
+                .package(product: "SwiftLintBuildToolPlugin", type: .plugin),
                 .target(name: "Time"),
-                .target(name: "TimeShare")
+                .external(name: "TimeShare")
             ]
         )
     ]

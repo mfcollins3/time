@@ -15,7 +15,8 @@ struct WatchPomodoroView: View {
             VStack(spacing: 12) {
                 TimelineView(.periodic(from: .now, by: isLuminanceReduced ? 60 : 1)) { context in
                     WatchGauge(
-                        remaining: remaining(until: timer.running?.scheduledEndTime, at: context.date),
+                        remaining: remaining(of: timer.running, at: context.date),
+                        duration: timer.running?.duration ?? Pomodoro.defaultDuration,
                         showsSeconds: !isLuminanceReduced
                     )
                     .onChange(of: context.date) { _, date in
@@ -64,10 +65,10 @@ struct WatchPomodoroView: View {
         }
     }
 
-    private func remaining(until end: Date?, at date: Date) -> TimeInterval {
-        guard let end else { return Pomodoro.duration }
+    private func remaining(of running: PomodoroTransfer?, at date: Date) -> TimeInterval {
+        guard let running else { return Pomodoro.defaultDuration }
 
-        return min(max(end.timeIntervalSince(date), 0), Pomodoro.duration)
+        return min(max(running.scheduledEndTime.timeIntervalSince(date), 0), running.duration)
     }
 }
 
@@ -75,11 +76,12 @@ struct WatchPomodoroView: View {
 /// its center. Colors follow the iPhone app.
 private struct WatchGauge: View {
     let remaining: TimeInterval
+    let duration: TimeInterval
     let showsSeconds: Bool
 
     private let lineWidth: CGFloat = 10
 
-    private var remainingFraction: Double { remaining / Pomodoro.duration }
+    private var remainingFraction: Double { remaining / duration }
 
     private var color: Color {
         switch 1 - remainingFraction {

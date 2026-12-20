@@ -144,6 +144,19 @@ jobs:
             echo "value=1" >> "$GITHUB_OUTPUT"
           fi
 
+      # Run before `tuist generate`: Tuist writes a TimeShare.xcodeproj into the
+      # package directory, and xcodebuild would use it instead of Package.swift.
+      - name: Run TimeShare package tests
+        working-directory: src/apple/Packages/TimeShare
+        run: |
+          set -euo pipefail
+          xcodebuild test \
+            -scheme TimeShare \
+            -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
+            -skipPackagePluginValidation \
+            -resultBundlePath "$RUNNER_TEMP/TimeShare.xcresult" \
+            CODE_SIGNING_ALLOWED=NO
+
       - name: Generate the Xcode workspace
         env:
           TUIST_BUILD_NUMBER: ${{ steps.build_number.outputs.value }}
@@ -151,6 +164,10 @@ jobs:
           tuist install
           tuist generate --no-open
 
+      # SwiftLint is a build tool plugin that Xcode must be told to trust: no one
+      # can click "Trust & Enable" on a runner, so every xcodebuild call that
+      # builds a target passes -skipPackagePluginValidation. Lint errors fail the
+      # build.
       - name: Run unit tests
         run: |
           set -euo pipefail
@@ -158,6 +175,7 @@ jobs:
             -workspace Time.xcworkspace \
             -scheme Time \
             -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
+            -skipPackagePluginValidation \
             -resultBundlePath "$RUNNER_TEMP/Test.xcresult" \
             CODE_SIGNING_ALLOWED=NO
 
@@ -168,6 +186,7 @@ jobs:
             -workspace Time.xcworkspace \
             -scheme TimeWatch \
             -destination 'generic/platform=watchOS Simulator' \
+            -skipPackagePluginValidation \
             CODE_SIGNING_ALLOWED=NO
 
       - name: Upload test results
@@ -175,7 +194,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ios-test-results
-          path: ${{ runner.temp }}/Test.xcresult
+          path: |
+            ${{ runner.temp }}/Test.xcresult
+            ${{ runner.temp }}/TimeShare.xcresult
           retention-days: 7
           if-no-files-found: ignore
 
@@ -231,6 +252,7 @@ jobs:
             -scheme Time \
             -configuration Release \
             -destination 'generic/platform=iOS' \
+            -skipPackagePluginValidation \
             -archivePath "$RUNNER_TEMP/Time.xcarchive" \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$APP_STORE_CONNECT_API_KEY_PATH" \

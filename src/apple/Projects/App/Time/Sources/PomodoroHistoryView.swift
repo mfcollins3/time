@@ -111,7 +111,10 @@ private struct PomodoroHistoryRow: View {
                     .font(.headline)
                 if let endTime = pomodoro.endTime {
                     Text(
-                        "\(pomodoro.startTime.formatted(date: .omitted, time: .shortened)) – \(endTime.formatted(date: .omitted, time: .shortened))"
+                        """
+                        \(pomodoro.startTime.formatted(date: .omitted, time: .shortened)) – \
+                        \(endTime.formatted(date: .omitted, time: .shortened))
+                        """
                     )
                     .font(.subheadline)
                     .foregroundStyle(.secondary)

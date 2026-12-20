@@ -49,7 +49,7 @@ struct EditPomodoroView: View {
                         time: draft.endTime,
                         set: { draft.setEndTime($0) },
                         initial: {
-                            draft.startTime?.addingTimeInterval(Pomodoro.duration) ?? .now
+                            draft.startTime?.addingTimeInterval(Pomodoro.defaultDuration) ?? .now
                         }
                     )
                 } footer: {

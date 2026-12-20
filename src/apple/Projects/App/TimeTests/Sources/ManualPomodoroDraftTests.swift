@@ -23,7 +23,7 @@ struct ManualPomodoroDraftTests {
         var draft = ManualPomodoroDraft()
         draft.setStartTime(start)
 
-        #expect(draft.endTime == start.addingTimeInterval(Pomodoro.duration))
+        #expect(draft.endTime == start.addingTimeInterval(Pomodoro.defaultDuration))
         #expect(draft.isValid)
     }
 
@@ -33,7 +33,7 @@ struct ManualPomodoroDraftTests {
         let later = start.addingTimeInterval(3600)
         draft.setStartTime(later)
 
-        #expect(draft.endTime == later.addingTimeInterval(Pomodoro.duration))
+        #expect(draft.endTime == later.addingTimeInterval(Pomodoro.defaultDuration))
     }
 
     @Test func changingStartKeepsEditedEnd() {

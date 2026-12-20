@@ -52,7 +52,12 @@ final class PhoneConnectivity: NSObject, WCSessionDelegate {
 
         do {
             let added = try PomodoroStore(context: container.mainContext).receive(transfer)
-            Self.logger.info("Received Pomodoro \(transfer.publicID, privacy: .public) from the watch; added: \(added, privacy: .public)")
+            Self.logger.info(
+                """
+                Received Pomodoro \(transfer.publicID, privacy: .public) from the watch; \
+                added: \(added, privacy: .public)
+                """
+            )
             // Only now may the watch forget it. An existing record is stored too.
             WCSession.default.transferUserInfo(PomodoroTransfer.acknowledgement(of: transfer.publicID))
         } catch {
@@ -67,7 +72,13 @@ final class PhoneConnectivity: NSObject, WCSessionDelegate {
         activationDidCompleteWith activationState: WCSessionActivationState,
         error: Error?
     ) {
-        Self.logger.info("Session activated: state \(activationState.rawValue, privacy: .public), watch app installed: \(session.isWatchAppInstalled, privacy: .public), error: \(String(describing: error), privacy: .public)")
+        Self.logger.info(
+            """
+            Session activated: state \(activationState.rawValue, privacy: .public), \
+            watch app installed: \(session.isWatchAppInstalled, privacy: .public), \
+            error: \(String(describing: error), privacy: .public)
+            """
+        )
     }
 
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}
@@ -79,7 +90,12 @@ final class PhoneConnectivity: NSObject, WCSessionDelegate {
 
     nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
         guard let transfer = PomodoroTransfer(userInfo: userInfo) else {
-            Self.logger.error("Ignored a user info transfer that is not a Pomodoro: \(userInfo.keys.sorted(), privacy: .public)")
+            Self.logger.error(
+                """
+                Ignored a user info transfer that is not a Pomodoro: \
+                \(userInfo.keys.sorted(), privacy: .public)
+                """
+            )
             return
         }
 

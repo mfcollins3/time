@@ -67,7 +67,7 @@ final class WatchPomodoroTimer: NSObject, UNUserNotificationCenterDelegate {
             identifier: id.uuidString,
             content: content,
             trigger: UNTimeIntervalNotificationTrigger(
-                timeInterval: Pomodoro.duration,
+                timeInterval: Pomodoro.defaultDuration,
                 repeats: false
             )
         )
