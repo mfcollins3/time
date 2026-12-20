@@ -82,8 +82,19 @@ mcpb pack "$stage" "$bundle"
 mcpb info "$bundle"
 
 # Smoke test: the packaged server must start and list its tools. Skipped when
-# the binary cannot run on this machine (cross-architecture builds).
+# the binary cannot run on this machine, that is, when its operating system or
+# CPU architecture differs from the host's. (The Windows job packages the ARM64
+# binary on an x64 runner, for example.)
 host_os="$(uname -s)"
+case "$(uname -m)" in
+  x86_64 | amd64 | AMD64) host_arch="x86_64" ;;
+  arm64 | aarch64 | ARM64) host_arch="aarch64" ;;
+  *) host_arch="$(uname -m)" ;;
+esac
+target_arch="${target%%-*}"
+if [ "$host_arch" != "$target_arch" ]; then
+  host_os="$host_os/$host_arch"
+fi
 case "$host_os:$os" in
   Darwin:darwin | Linux:linux | MINGW*:win32 | MSYS*:win32 | CYGWIN*:win32)
     home="$(mktemp -d)"
@@ -107,7 +118,7 @@ case "$host_os:$os" in
     echo "smoke test passed: $tools"
     ;;
   *)
-    echo "skipping smoke test: cannot run $target binaries on $host_os"
+    echo "skipping smoke test: cannot run $target binaries on $(uname -s) $(uname -m)"
     ;;
 esac
 
