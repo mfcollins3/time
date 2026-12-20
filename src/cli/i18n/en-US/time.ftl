@@ -19,6 +19,9 @@ cmd-pomodoro-list-about = List recorded Pomodoros, most recent first
 cmd-pomodoro-delete-about = Delete a recorded Pomodoro
 cmd-pomodoro-update-about = Change the start or end time of a recorded Pomodoro
 cmd-pomodoro-add-about = Record a completed Pomodoro that was done outside Naked Time
+cmd-mcp-about = Run Naked Time as a Model Context Protocol (MCP) server
+cmd-mcp-stdio-about = Serve MCP over standard input and output
+cmd-mcp-http-about = Serve MCP over HTTP
 
 ## Arguments
 arg-format-help = Output format: table, csv, or json (default: table)
@@ -36,6 +39,17 @@ arg-update-end-time-help = New end time (YYYY-MM-DDTHH:MM[:SS] or RFC 3339)
 arg-add-start-time-help = When the Pomodoro started (YYYY-MM-DDTHH:MM[:SS] or RFC 3339)
 arg-add-end-time-help = When the Pomodoro ended (YYYY-MM-DDTHH:MM[:SS] or RFC 3339)
 arg-add-pomodoro-id-help = ID (UUID) for the Pomodoro; a new UUIDv7 is generated if omitted
+arg-port-help = TCP port to listen on (default: the PORT environment variable, otherwise a random port)
+arg-port-placeholder = PORT
+arg-host-help = IP address to listen on (default: 127.0.0.1)
+arg-host-placeholder = ADDRESS
+
+## MCP server
+mcp-http-listening = Naked Time MCP server listening on { $url }
+mcp-http-no-auth-warning = Warning: the MCP server has no authentication. Anyone who can reach { $address } can read and change your Pomodoros.
+mcp-delete-confirm = Delete the Pomodoro that started at { $start } ({ $id })?
+mcp-delete-cancelled = Deletion cancelled. Nothing was changed.
+mcp-delete-not-found = No Pomodoro with the ID { $id } exists, so nothing was deleted.
 
 ## Pomodoro
 pomodoro-end-prompt = A Pomodoro is in progress. End it? (y/N)
@@ -60,3 +74,9 @@ error-pomodoro-not-found = No Pomodoro with the ID { $value } was found.
 error-update-time-range = The start time of a Pomodoro must be earlier than its end time.
 error-add-time-range = The start time of a Pomodoro must be earlier than its end time.
 error-pomodoro-id-exists = A Pomodoro with the ID { $value } already exists.
+error-invalid-port = '{ $value }' is not a valid port. Use a number from 0 to 65535.
+error-invalid-cursor = The cursor is not valid. Pass the next_cursor value from a previous list_pomodoros call unchanged.
+error-cursor-filter-mismatch = The cursor was issued for a different start_time and end_time. Pass the same start_time and end_time that were used to get the cursor.
+error-mcp-time-range = start_time must be earlier than end_time.
+error-mcp-limit = limit must be a whole number from 1 to { $max }.
+error-mcp-no-update-times = Provide start_time, end_time, or both.

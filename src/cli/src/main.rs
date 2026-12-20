@@ -4,6 +4,7 @@
 mod commands;
 mod db;
 mod i18n;
+mod mcp;
 
 use std::process::ExitCode;
 
@@ -12,6 +13,7 @@ use clap::{
     Arg, ArgAction, Command as ClapCommand, CommandFactory, FromArgMatches, Parser, Subcommand,
 };
 
+use crate::commands::mcp::HttpArgs;
 use crate::commands::pomodoro::{AddArgs, DeleteArgs, ListArgs, POMODORO_SECONDS, UpdateArgs};
 use crate::i18n::fl;
 
@@ -28,6 +30,14 @@ struct Cli {
 enum Command {
     #[command(subcommand, arg_required_else_help = true)]
     Pomodoro(PomodoroCommand),
+    #[command(subcommand, arg_required_else_help = true)]
+    Mcp(McpCommand),
+}
+
+#[derive(Subcommand)]
+enum McpCommand {
+    Stdio,
+    Http(HttpArgs),
 }
 
 #[derive(Subcommand)]
@@ -49,6 +59,9 @@ fn localize(cmd: ClapCommand, root: bool) -> ClapCommand {
     let about = match cmd.get_name() {
         "naked-time" => Some(fl!("app-about")),
         "pomodoro" => Some(fl!("cmd-pomodoro-about")),
+        "mcp" => Some(fl!("cmd-mcp-about")),
+        "stdio" => Some(fl!("cmd-mcp-stdio-about")),
+        "http" => Some(fl!("cmd-mcp-http-about")),
         "start" => {
             let minutes: u64 = POMODORO_SECONDS / 60;
             Some(fl!("cmd-pomodoro-start-about", minutes = minutes))
@@ -148,6 +161,17 @@ fn localize(cmd: ClapCommand, root: bool) -> ClapCommand {
                     .value_name(fl!("arg-pomodoro-id-placeholder"))
             });
     }
+    if cmd.get_name() == "http" {
+        cmd = cmd
+            .mut_arg("port", |a| {
+                a.help(fl!("arg-port-help"))
+                    .value_name(fl!("arg-port-placeholder"))
+            })
+            .mut_arg("host", |a| {
+                a.help(fl!("arg-host-help"))
+                    .value_name(fl!("arg-host-placeholder"))
+            });
+    }
     if root {
         cmd = cmd.disable_version_flag(true).arg(
             Arg::new("version")
@@ -174,6 +198,8 @@ fn main() -> ExitCode {
         Command::Pomodoro(PomodoroCommand::Delete(args)) => commands::pomodoro::delete(args),
         Command::Pomodoro(PomodoroCommand::Update(args)) => commands::pomodoro::update(args),
         Command::Pomodoro(PomodoroCommand::Add(args)) => commands::pomodoro::add(args),
+        Command::Mcp(McpCommand::Stdio) => commands::mcp::stdio(),
+        Command::Mcp(McpCommand::Http(args)) => commands::mcp::http(args),
     };
 
     match result {
@@ -360,5 +386,42 @@ mod tests {
         assert!(parse(&with(&[id, "--end-time", "2026-12-01"])).is_err());
         assert!(parse(&with(&["nope", "--end-time", "2026-12-01T09:25"])).is_err());
         assert!(parse(&with(&["--end-time", "2026-12-01T09:25"])).is_err());
+    }
+
+    #[test]
+    fn mcp_help_is_localized() {
+        let text = help(&["naked-time", "mcp", "--help"]);
+        assert!(text.contains("Model Context Protocol"), "{text}");
+        assert!(text.contains("stdio"), "{text}");
+        assert!(text.contains("http"), "{text}");
+        let text = help(&["naked-time", "mcp", "http", "--help"]);
+        assert!(text.contains("--port <PORT>"), "{text}");
+        assert!(text.contains("--host <ADDRESS>"), "{text}");
+        assert!(text.contains("PORT environment variable"), "{text}");
+    }
+
+    #[test]
+    fn mcp_requires_a_subcommand() {
+        let parse = |args: &[&str]| localized_command().try_get_matches_from(args);
+        assert!(parse(&["naked-time", "mcp"]).is_err());
+        assert!(parse(&["naked-time", "mcp", "stdio"]).is_ok());
+        assert!(parse(&["naked-time", "mcp", "carrier-pigeon"]).is_err());
+    }
+
+    #[test]
+    fn mcp_http_arguments_parse_and_validate() {
+        let parse = |extra: &[&str]| {
+            let mut args = vec!["naked-time", "mcp", "http"];
+            args.extend_from_slice(extra);
+            localized_command().try_get_matches_from(args)
+        };
+        assert!(parse(&[]).is_ok());
+        assert!(parse(&["--port", "8080"]).is_ok());
+        assert!(parse(&["--port", "0"]).is_ok());
+        assert!(parse(&["--host", "0.0.0.0", "--port", "9000"]).is_ok());
+        assert!(parse(&["--host", "::1"]).is_ok());
+        assert!(parse(&["--port", "abc"]).is_err());
+        assert!(parse(&["--port", "70000"]).is_err());
+        assert!(parse(&["--host", "nope"]).is_err());
     }
 }
