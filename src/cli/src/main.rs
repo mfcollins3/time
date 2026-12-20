@@ -15,7 +15,7 @@ use clap::{
 
 use crate::commands::mcp::HttpArgs;
 use crate::commands::pomodoro::{
-    AddArgs, DeleteArgs, ListArgs, POMODORO_SECONDS, RestoreArgs, UpdateArgs,
+    AddArgs, DeleteArgs, ListArgs, POMODORO_SECONDS, PurgeArgs, RestoreArgs, UpdateArgs,
 };
 use crate::i18n::fl;
 
@@ -48,6 +48,7 @@ enum PomodoroCommand {
     List(ListArgs),
     Delete(DeleteArgs),
     Restore(RestoreArgs),
+    Purge(PurgeArgs),
     Update(UpdateArgs),
     Add(AddArgs),
 }
@@ -72,6 +73,7 @@ fn localize(cmd: ClapCommand, root: bool) -> ClapCommand {
         "list" => Some(fl!("cmd-pomodoro-list-about")),
         "delete" => Some(fl!("cmd-pomodoro-delete-about")),
         "restore" => Some(fl!("cmd-pomodoro-restore-about")),
+        "purge" => Some(fl!("cmd-pomodoro-purge-about")),
         "update" => Some(fl!("cmd-pomodoro-update-about")),
         "add" => Some(fl!("cmd-pomodoro-add-about")),
         _ => None,
@@ -137,6 +139,17 @@ fn localize(cmd: ClapCommand, root: bool) -> ClapCommand {
             a.help(fl!("arg-restore-pomodoro-id-help"))
                 .value_name(fl!("arg-pomodoro-id-placeholder"))
         });
+    }
+    if cmd.get_name() == "purge" {
+        cmd = cmd
+            .mut_arg("ids", |a| {
+                a.help(fl!("arg-purge-pomodoro-id-help"))
+                    .value_name(fl!("arg-pomodoro-id-placeholder"))
+            })
+            .mut_arg("before", |a| {
+                a.help(fl!("arg-purge-before-help"))
+                    .value_name(fl!("arg-time-placeholder"))
+            });
     }
     if cmd.get_name() == "update" {
         cmd = cmd
@@ -208,6 +221,7 @@ fn main() -> ExitCode {
         Command::Pomodoro(PomodoroCommand::List(args)) => commands::pomodoro::list(args),
         Command::Pomodoro(PomodoroCommand::Delete(args)) => commands::pomodoro::delete(args),
         Command::Pomodoro(PomodoroCommand::Restore(args)) => commands::pomodoro::restore(args),
+        Command::Pomodoro(PomodoroCommand::Purge(args)) => commands::pomodoro::purge(args),
         Command::Pomodoro(PomodoroCommand::Update(args)) => commands::pomodoro::update(args),
         Command::Pomodoro(PomodoroCommand::Add(args)) => commands::pomodoro::add(args),
         Command::Mcp(McpCommand::Stdio) => commands::mcp::stdio(),
@@ -450,6 +464,38 @@ mod tests {
         assert!(text.contains("--port <PORT>"), "{text}");
         assert!(text.contains("--host <ADDRESS>"), "{text}");
         assert!(text.contains("PORT environment variable"), "{text}");
+    }
+
+    #[test]
+    fn purge_help_is_localized() {
+        let text = help(&["naked-time", "pomodoro", "purge", "--help"]);
+        assert!(
+            text.contains("Permanently remove deleted Pomodoros"),
+            "{text}"
+        );
+        assert!(text.contains("[ID]..."), "{text}");
+        assert!(text.contains("--before <TIME>"), "{text}");
+        assert!(text.contains("cannot be undone"), "{text}");
+    }
+
+    #[test]
+    fn purge_arguments_parse_and_validate() {
+        let parse = |extra: &[&str]| {
+            let mut args = vec!["naked-time", "pomodoro", "purge"];
+            args.extend_from_slice(extra);
+            localized_command().try_get_matches_from(args)
+        };
+        let a = "0198f2a4-7b3c-7d5e-9a1b-2c3d4e5f6a7b";
+        let b = "0198f2a4-7b3c-7d5e-9a1b-2c3d4e5f6a7c";
+        assert!(parse(&[]).is_ok());
+        assert!(parse(&[a]).is_ok());
+        assert!(parse(&[a, b]).is_ok());
+        assert!(parse(&["--before", "2026-12-01"]).is_ok());
+        assert!(parse(&["--before", "2026-12-01T09:30:00Z"]).is_ok());
+        assert!(parse(&["nope"]).is_err());
+        assert!(parse(&["--before", "yesterday"]).is_err());
+        assert!(parse(&["--before"]).is_err());
+        assert!(parse(&[a, "--before", "2026-12-01"]).is_err());
     }
 
     #[test]

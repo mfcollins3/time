@@ -17,7 +17,7 @@ use jiff::{Timestamp, civil};
 use serde::Serialize;
 use uuid::Uuid;
 
-use crate::db::{self, AddOutcome, ListQuery, Pomodoro, UpdateOutcome};
+use crate::db::{self, AddOutcome, ListQuery, Pomodoro, PurgeFilter, UpdateOutcome};
 use crate::i18n::fl;
 
 pub(crate) const POMODORO_SECONDS: u64 = 25 * 60;
@@ -111,6 +111,47 @@ pub fn restore(args: RestoreArgs) -> Result<(), Box<dyn Error>> {
     } else {
         Err(fl!("error-pomodoro-not-deleted", value = args.id.to_string()).into())
     }
+}
+
+#[derive(Args)]
+pub struct PurgeArgs {
+    /// IDs of the deleted Pomodoros to purge. Purges every deleted Pomodoro if
+    /// there are none.
+    #[arg(value_parser = parse_pomodoro_id, conflicts_with = "before")]
+    pub ids: Vec<Uuid>,
+    /// Only purge Pomodoros deleted before this time.
+    #[arg(long, value_parser = parse_time_arg)]
+    pub before: Option<TimeArg>,
+}
+
+/// Permanently removes deleted Pomodoros. This cannot be undone. Live
+/// Pomodoros, and IDs that are unknown or not deleted, are left alone.
+pub fn purge(args: PurgeArgs) -> Result<(), Box<dyn Error>> {
+    purge_with(
+        &db::Database::open_default()?,
+        args,
+        &TimeZone::system(),
+        &mut stdout().lock(),
+    )
+}
+
+/// Purges from `database` and reports how many Pomodoros were removed.
+fn purge_with(
+    database: &db::Database,
+    args: PurgeArgs,
+    tz: &TimeZone,
+    out: &mut impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let filter = match args.before {
+        Some(before) => PurgeFilter::DeletedBefore(before.resolve(tz, Bound::Start)?),
+        None if args.ids.is_empty() => PurgeFilter::All,
+        None => PurgeFilter::Ids(args.ids),
+    };
+    match database.purge_pomodoros(&filter)? {
+        0 => writeln!(out, "{}", fl!("pomodoro-purge-none"))?,
+        count => writeln!(out, "{}", fl!("pomodoro-purge-summary", count = count))?,
+    }
+    Ok(())
 }
 
 /// How the user answered the confirmation prompt.
@@ -617,6 +658,89 @@ fn render_table(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn memory() -> db::Database {
+        db::Database::open(std::path::Path::new(":memory:")).unwrap()
+    }
+
+    /// Adds a Pomodoro and soft deletes it if `deleted`; returns its ID.
+    fn seed(database: &db::Database, deleted: bool) -> Uuid {
+        let id = Uuid::now_v7();
+        let start = "2026-12-01T09:00:00Z".parse().unwrap();
+        let end = "2026-12-01T09:25:00Z".parse().unwrap();
+        database.add_pomodoro(&id, start, end).unwrap();
+        if deleted {
+            database.delete_pomodoro(&id).unwrap();
+        }
+        id
+    }
+
+    fn purge_output(database: &db::Database, args: PurgeArgs) -> String {
+        let mut out = Vec::new();
+        purge_with(database, args, &TimeZone::UTC, &mut out).unwrap();
+        String::from_utf8(out).unwrap()
+    }
+
+    fn purge_args(ids: Vec<Uuid>, before: Option<&str>) -> PurgeArgs {
+        PurgeArgs {
+            ids,
+            before: before.map(|b| parse_time_arg(b).unwrap()),
+        }
+    }
+
+    #[test]
+    fn purge_with_nothing_deleted_says_so() {
+        let database = memory();
+        seed(&database, false);
+        let text = purge_output(&database, purge_args(vec![], None));
+        assert_eq!(text, "No deleted Pomodoros to purge.\n");
+    }
+
+    #[test]
+    fn purge_reports_the_singular_and_plural_counts() {
+        let database = memory();
+        seed(&database, true);
+        assert_eq!(
+            purge_output(&database, purge_args(vec![], None)),
+            "Purged 1 deleted Pomodoro.\n"
+        );
+        seed(&database, true);
+        seed(&database, true);
+        assert_eq!(
+            purge_output(&database, purge_args(vec![], None)),
+            "Purged 2 deleted Pomodoros.\n"
+        );
+    }
+
+    #[test]
+    fn purge_by_id_leaves_other_pomodoros_alone() {
+        let database = memory();
+        let target = seed(&database, true);
+        let other = seed(&database, true);
+        let live = seed(&database, false);
+        let text = purge_output(&database, purge_args(vec![target, live], None));
+        assert_eq!(text, "Purged 1 deleted Pomodoro.\n");
+        assert!(!database.restore_pomodoro(&target).unwrap());
+        assert!(database.restore_pomodoro(&other).unwrap());
+        assert!(database.get_pomodoro(&live).unwrap().is_some());
+    }
+
+    #[test]
+    fn purge_before_a_past_time_keeps_recent_deletions() {
+        let database = memory();
+        let id = seed(&database, true);
+        let text = purge_output(&database, purge_args(vec![], Some("2000-01-01")));
+        assert_eq!(text, "No deleted Pomodoros to purge.\n");
+        assert!(database.restore_pomodoro(&id).unwrap());
+    }
+
+    #[test]
+    fn purge_before_a_future_time_removes_all_deletions() {
+        let database = memory();
+        seed(&database, true);
+        let text = purge_output(&database, purge_args(vec![], Some("2999-01-01")));
+        assert_eq!(text, "Purged 1 deleted Pomodoro.\n");
+    }
 
     #[test]
     fn parses_pomodoro_ids_case_insensitively() {

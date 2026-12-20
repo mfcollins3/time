@@ -36,7 +36,7 @@ const MIGRATIONS: &[&str] = &[
     // 2: Listing Pomodoros filters and sorts by start time.
     "CREATE INDEX pomodoros_start_time ON pomodoros (start_time)",
     // 3: Soft delete. `deleted_at` is NULL for a live Pomodoro and the time of
-    // deletion otherwise. Deleted rows are kept until a later purge.
+    // deletion otherwise. Deleted rows are kept until `pomodoro purge` removes them.
     "ALTER TABLE pomodoros ADD COLUMN deleted_at TEXT",
 ];
 
@@ -68,6 +68,18 @@ pub struct ListQuery {
     pub limit: Option<u32>,
     pub after: Option<PageCursor>,
     pub deleted: bool,
+}
+
+/// Which soft-deleted Pomodoros [`Database::purge_pomodoros`] removes. A live
+/// Pomodoro is never purged, whatever the filter.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PurgeFilter {
+    /// Every deleted Pomodoro.
+    All,
+    /// The deleted Pomodoros with these public IDs.
+    Ids(Vec<Uuid>),
+    /// The Pomodoros deleted strictly before this time.
+    DeletedBefore(Timestamp),
 }
 
 /// The cursor text was not produced by [`PageCursor::encode`].
@@ -341,6 +353,34 @@ impl Database {
         Ok(restored > 0)
     }
 
+    /// Permanently removes the soft deleted Pomodoros matching `filter` and
+    /// returns how many were removed. Live Pomodoros are never removed, and an
+    /// unknown or live ID is skipped rather than being an error. This cannot be
+    /// undone: a purged Pomodoro can no longer be restored.
+    pub fn purge_pomodoros(&self, filter: &PurgeFilter) -> rusqlite::Result<usize> {
+        match filter {
+            PurgeFilter::All => self
+                .conn
+                .execute("DELETE FROM pomodoros WHERE deleted_at IS NOT NULL", []),
+            PurgeFilter::DeletedBefore(cutoff) => self.conn.execute(
+                "DELETE FROM pomodoros WHERE deleted_at IS NOT NULL AND deleted_at < ?1",
+                [to_stored(*cutoff)],
+            ),
+            PurgeFilter::Ids(ids) => {
+                let tx = self.conn.unchecked_transaction()?;
+                let mut purged = 0;
+                for id in ids {
+                    purged += tx.execute(
+                        "DELETE FROM pomodoros WHERE public_id = ?1 AND deleted_at IS NOT NULL",
+                        [id.to_string()],
+                    )?;
+                }
+                tx.commit()?;
+                Ok(purged)
+            }
+        }
+    }
+
     /// Changes the start and/or end time of the Pomodoro with the public ID
     /// `public_id`. A time left as `None` keeps its stored value. Nothing is
     /// changed if the Pomodoro does not exist or the resulting start time is not
@@ -569,6 +609,123 @@ mod tests {
         let first = deleted_at(&db, a);
         assert!(!db.delete_pomodoro(&pid).unwrap());
         assert_eq!(deleted_at(&db, a), first);
+    }
+
+    /// Sets `deleted_at` directly so purge cutoffs are deterministic.
+    fn set_deleted_at(db: &Database, id: i64, stamp: &str) {
+        db.conn
+            .execute(
+                "UPDATE pomodoros SET deleted_at = ?2 WHERE id = ?1",
+                rusqlite::params![id, stamp],
+            )
+            .unwrap();
+    }
+
+    fn row_count(db: &Database) -> i64 {
+        db.conn
+            .query_row("SELECT COUNT(*) FROM pomodoros", [], |r| r.get(0))
+            .unwrap()
+    }
+
+    #[test]
+    fn purge_all_removes_only_deleted_pomodoros() {
+        let db = memory();
+        let live = db.start_pomodoro().unwrap();
+        let a = db.start_pomodoro().unwrap();
+        let b = db.start_pomodoro().unwrap();
+        db.delete_pomodoro(&public_id(&db, a)).unwrap();
+        db.delete_pomodoro(&public_id(&db, b)).unwrap();
+
+        assert_eq!(db.purge_pomodoros(&PurgeFilter::All).unwrap(), 2);
+        assert_eq!(row_count(&db), 1);
+        assert!(db.get_pomodoro(&public_id(&db, live)).unwrap().is_some());
+        assert_eq!(db.purge_pomodoros(&PurgeFilter::All).unwrap(), 0);
+    }
+
+    #[test]
+    fn purge_ids_removes_only_the_listed_deleted_pomodoros() {
+        let db = memory();
+        let live = db.start_pomodoro().unwrap();
+        let a = db.start_pomodoro().unwrap();
+        let b = db.start_pomodoro().unwrap();
+        let (pl, pa, pb) = (public_id(&db, live), public_id(&db, a), public_id(&db, b));
+        db.delete_pomodoro(&pa).unwrap();
+        db.delete_pomodoro(&pb).unwrap();
+
+        // A live ID and an unknown ID are skipped.
+        let filter = PurgeFilter::Ids(vec![pa, pl, Uuid::now_v7()]);
+        assert_eq!(db.purge_pomodoros(&filter).unwrap(), 1);
+        assert_eq!(row_count(&db), 2);
+        assert!(deleted_at(&db, b).is_some());
+        assert!(db.get_pomodoro(&pl).unwrap().is_some());
+    }
+
+    #[test]
+    fn purge_ids_ignores_duplicate_ids() {
+        let db = memory();
+        let a = db.start_pomodoro().unwrap();
+        let pa = public_id(&db, a);
+        db.delete_pomodoro(&pa).unwrap();
+        assert_eq!(
+            db.purge_pomodoros(&PurgeFilter::Ids(vec![pa, pa])).unwrap(),
+            1
+        );
+        assert_eq!(row_count(&db), 0);
+    }
+
+    #[test]
+    fn purge_with_no_ids_removes_nothing() {
+        let db = memory();
+        let a = db.start_pomodoro().unwrap();
+        db.delete_pomodoro(&public_id(&db, a)).unwrap();
+        assert_eq!(db.purge_pomodoros(&PurgeFilter::Ids(vec![])).unwrap(), 0);
+        assert_eq!(row_count(&db), 1);
+    }
+
+    #[test]
+    fn purge_deleted_before_keeps_later_deletions_and_live_rows() {
+        let db = memory();
+        let live = db.start_pomodoro().unwrap();
+        let old = db.start_pomodoro().unwrap();
+        let at = db.start_pomodoro().unwrap();
+        let new = db.start_pomodoro().unwrap();
+        for id in [old, at, new] {
+            db.delete_pomodoro(&public_id(&db, id)).unwrap();
+        }
+        set_deleted_at(&db, old, "2026-12-01T09:00:00.000Z");
+        set_deleted_at(&db, at, "2026-12-02T09:00:00.000Z");
+        set_deleted_at(&db, new, "2026-12-03T09:00:00.000Z");
+
+        // The cutoff is exclusive.
+        let filter = PurgeFilter::DeletedBefore(ts("2026-12-02T09:00:00Z"));
+        assert_eq!(db.purge_pomodoros(&filter).unwrap(), 1);
+        assert_eq!(row_count(&db), 3);
+        assert!(deleted_at(&db, at).is_some());
+        assert!(deleted_at(&db, new).is_some());
+        assert_eq!(deleted_at(&db, live), None);
+    }
+
+    #[test]
+    fn a_purged_pomodoro_is_gone_for_good() {
+        let db = memory();
+        let a = db.start_pomodoro().unwrap();
+        let pid = public_id(&db, a);
+        db.delete_pomodoro(&pid).unwrap();
+        db.purge_pomodoros(&PurgeFilter::All).unwrap();
+
+        assert!(!db.restore_pomodoro(&pid).unwrap());
+        let listed = db
+            .list_pomodoros(&ListQuery {
+                deleted: true,
+                ..Default::default()
+            })
+            .unwrap();
+        assert!(listed.is_empty());
+        // The public ID is free to use again.
+        let out = db
+            .add_pomodoro(&pid, ts("2026-12-01T09:00:00Z"), ts("2026-12-01T09:25:00Z"))
+            .unwrap();
+        assert!(matches!(out, AddOutcome::Added(_)));
     }
 
     #[test]
