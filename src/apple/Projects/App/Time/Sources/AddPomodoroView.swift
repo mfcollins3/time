@@ -25,7 +25,7 @@ struct AddPomodoroView: View {
                         addLabel: "add_pomodoro_add_start",
                         time: draft.startTime,
                         set: { draft.setStartTime($0) },
-                        initial: { Date.now.addingTimeInterval(-Pomodoro.duration) }
+                        initial: { Date.now.addingTimeInterval(-Pomodoro.defaultDuration) }
                     )
                     PomodoroTimeRow(
                         "add_pomodoro_end",
@@ -33,7 +33,7 @@ struct AddPomodoroView: View {
                         time: draft.endTime,
                         set: { draft.setEndTime($0) },
                         initial: {
-                            draft.startTime?.addingTimeInterval(Pomodoro.duration) ?? .now
+                            draft.startTime?.addingTimeInterval(Pomodoro.defaultDuration) ?? .now
                         }
                     )
                 } footer: {

@@ -7,6 +7,8 @@ import SwiftData
 public enum PomodoroStoreError: Error, Equatable {
     /// The start time is not before the end time.
     case invalidTimeRange
+    /// The duration is not greater than zero.
+    case invalidDuration
 }
 
 /// Records Pomodoros in the history.
@@ -32,9 +34,20 @@ public struct PomodoroStore {
 
     /// Records a new Pomodoro. Saving also makes its `persistentModelID`
     /// permanent.
+    ///
+    /// - Throws: `PomodoroStoreError.invalidDuration` unless `duration` is
+    ///   greater than zero.
     @discardableResult
-    public func start(publicID: UUID, at date: Date) throws -> Pomodoro {
-        let pomodoro = Pomodoro(publicID: publicID, startTime: date)
+    public func start(
+        publicID: UUID,
+        at date: Date,
+        duration: TimeInterval = Pomodoro.defaultDuration
+    ) throws -> Pomodoro {
+        guard duration > 0 else {
+            throw PomodoroStoreError.invalidDuration
+        }
+
+        let pomodoro = Pomodoro(publicID: publicID, startTime: date, duration: duration)
         context.insert(pomodoro)
         try context.save()
         return pomodoro
@@ -140,7 +153,11 @@ public struct PomodoroStore {
             return false
         }
 
-        let pomodoro = Pomodoro(publicID: transfer.publicID, startTime: transfer.startTime)
+        let pomodoro = Pomodoro(
+            publicID: transfer.publicID,
+            startTime: transfer.startTime,
+            duration: transfer.duration
+        )
         pomodoro.endTime = transfer.endTime
         pomodoro.isCancelled = transfer.isCancelled
         context.insert(pomodoro)

@@ -16,8 +16,8 @@ struct PomodoroStoreAlarmsTests {
     private let start = Date(timeIntervalSince1970: 1_800_000_000)
 
     /// A time before the scheduled end of a Pomodoro started at `start`.
-    private var early: Date { start.addingTimeInterval(Pomodoro.duration / 2) }
-    private var scheduledEnd: Date { start.addingTimeInterval(Pomodoro.duration) }
+    private var early: Date { start.addingTimeInterval(Pomodoro.defaultDuration / 2) }
+    private var scheduledEnd: Date { start.addingTimeInterval(Pomodoro.defaultDuration) }
     private var late: Date { scheduledEnd.addingTimeInterval(3600) }
 
     init() throws {

@@ -26,7 +26,7 @@ struct ManualPomodoroDraft {
     mutating func setStartTime(_ date: Date) {
         startTime = date
         if !endTimeEdited {
-            endTime = date.addingTimeInterval(Pomodoro.duration)
+            endTime = date.addingTimeInterval(Pomodoro.defaultDuration)
         }
     }
 

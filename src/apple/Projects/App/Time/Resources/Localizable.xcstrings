@@ -374,6 +374,17 @@
         }
       }
     },
+    "pomodoro_continue_for_alarms" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naked Time needs your permission to time a Pomodoro with an alarm."
+          }
+        }
+      }
+    },
     "pomodoro_countdown_title" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -418,6 +429,105 @@
         }
       }
     },
+    "pomodoro_entity_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pomodoro"
+          }
+        }
+      }
+    },
+    "pomodoro_error_alarms_denied" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naked Time is not allowed to set alarms. Turn on alarms for Naked Time in Settings, then try again."
+          }
+        }
+      }
+    },
+    "pomodoro_error_already_running" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Pomodoro is already running. Cancel it before starting another."
+          }
+        }
+      }
+    },
+    "pomodoro_error_invalid_duration" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Pomodoro must be longer than zero minutes. Ask again with a longer time."
+          }
+        }
+      }
+    },
+    "pomodoro_error_not_running" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That Pomodoro is not running, so there is nothing to cancel."
+          }
+        }
+      }
+    },
+    "pomodoro_error_sleep_timer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naked Time times Pomodoros, not sleep. Ask for a timer that is not a sleep timer."
+          }
+        }
+      }
+    },
+    "pomodoro_keyword_focus" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Focus"
+          }
+        }
+      }
+    },
+    "pomodoro_keyword_pomodoro" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pomodoro"
+          }
+        }
+      }
+    },
+    "pomodoro_keyword_timer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer"
+          }
+        }
+      }
+    },
     "pomodoro_not_completed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -425,6 +535,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not completed"
+          }
+        }
+      }
+    },
+    "pomodoro_start_intent_description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starts a Pomodoro that lasts the standard length and times it with an alarm."
+          }
+        }
+      }
+    },
+    "pomodoro_start_intent_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start Pomodoro"
+          }
+        }
+      }
+    },
+    "pomodoro_start_short_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start Pomodoro"
           }
         }
       }

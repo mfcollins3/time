@@ -29,12 +29,20 @@ public struct PomodoroTransfer: Equatable, Sendable {
     public let startTime: Date
     public let endTime: Date?
     public let isCancelled: Bool
+    public let duration: TimeInterval
 
-    public init(publicID: UUID, startTime: Date, endTime: Date? = nil, isCancelled: Bool = false) {
+    public init(
+        publicID: UUID,
+        startTime: Date,
+        endTime: Date? = nil,
+        isCancelled: Bool = false,
+        duration: TimeInterval = Pomodoro.defaultDuration
+    ) {
         self.publicID = publicID
         self.startTime = startTime
         self.endTime = endTime
         self.isCancelled = isCancelled
+        self.duration = duration
     }
 
     public init(_ pomodoro: Pomodoro) {
@@ -42,19 +50,21 @@ public struct PomodoroTransfer: Equatable, Sendable {
             publicID: pomodoro.publicID,
             startTime: pomodoro.startTime,
             endTime: pomodoro.endTime,
-            isCancelled: pomodoro.isCancelled
+            isCancelled: pomodoro.isCancelled,
+            duration: pomodoro.duration
         )
     }
 
     /// When the Pomodoro finishes if it is not cancelled.
-    public var scheduledEndTime: Date { startTime.addingTimeInterval(Pomodoro.duration) }
+    public var scheduledEndTime: Date { startTime.addingTimeInterval(duration) }
 
     /// The dictionary sent through WatchConnectivity.
     public var userInfo: [String: Any] {
         var info: [String: Any] = [
             "publicID": publicID.uuidString,
             "startTime": startTime,
-            "isCancelled": isCancelled
+            "isCancelled": isCancelled,
+            "duration": duration
         ]
         if let endTime {
             info["endTime"] = endTime
@@ -70,11 +80,15 @@ public struct PomodoroTransfer: Equatable, Sendable {
             return nil
         }
 
+        // A watch that predates custom durations does not send one.
+        let duration = (userInfo["duration"] as? TimeInterval).flatMap { $0 > 0 ? $0 : nil }
+
         self.init(
             publicID: id,
             startTime: startTime,
             endTime: userInfo["endTime"] as? Date,
-            isCancelled: userInfo["isCancelled"] as? Bool ?? false
+            isCancelled: userInfo["isCancelled"] as? Bool ?? false,
+            duration: duration ?? Pomodoro.defaultDuration
         )
     }
 }

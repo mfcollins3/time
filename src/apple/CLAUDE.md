@@ -145,6 +145,21 @@ watch once the transfer completes. The iPhone ignores a `publicID` it already
 has. The iPhone publishes its running Pomodoro in the application context, and
 the Live Activity also appears in the watch Smart Stack (`.small` family).
 
+## App Intents
+
+Starting and cancelling a Pomodoro is exposed to Siri and Shortcuts through App
+Intents (`Projects/App/Time/Sources/Intents`). `TimeApp.init` registers the
+`ModelContainer` and the shared `PomodoroTimer` with `AppDependencyManager`,
+because the app's initializer runs when an intent runs with no window. The
+schema intents (`.clock.createTimer`, `.clock.cancelTimer`, `.clock.timer`)
+fix their parameter names, and the macro rejects default values and optional
+types, so the standard 25-minute Pomodoro is a separate parameterless
+`StartPomodoroIntent`. After a change to intents or their metadata, run
+`xcrun sirimetadataanalyzer` on the built `Time.app`.
+
+Run the app's tests from the workspace at `src/apple/Time.xcworkspace`. The
+`Projects/App/Time.xcworkspace` that older builds left behind is stale.
+
 ## Directory layout
 
 ```plain
@@ -164,6 +179,14 @@ apple/                                  Directory containing Naked Time apps for
 |   |   |   |-- PomodoroTimeRow.swift  Form row that shows an add button until a time is set, then a date picker
 |   |   |   |-- PhoneConnectivity.swift  Receives Pomodoros done on the watch and publishes the running one to it
 |   |   |   |-- PomodoroStore+Alarms.swift  Reconciles Pomodoros with their AlarmKit alarms
+|   |   |   |-- PomodoroTimer.swift     Starts, cancels, and syncs the running Pomodoro; shared by the main screen and the App Intents
+|   |   |   |-- AlarmScheduling.swift   The AlarmKit calls a Pomodoro uses, behind a protocol so tests can fake them
+|   |   |   |-- Intents/                App Intents for Siri and Shortcuts, adopting the Clock domain schemas
+|   |   |   |   |-- PomodoroEntity.swift  A Pomodoro as a `.clock.timer` entity, with a query for the running one
+|   |   |   |   |-- StartPomodoroIntent.swift  Starts a standard Pomodoro; backs the App Shortcut phrases
+|   |   |   |   |-- CreatePomodoroTimerIntent.swift  `.clock.createTimer`: starts a Pomodoro of a requested length
+|   |   |   |   |-- CancelPomodoroIntent.swift  `.clock.cancelTimer`: cancels the running Pomodoro
+|   |   |   |   |-- TimeShortcuts.swift  The App Shortcut phrases
 |   |   |   |-- TimeApp.swift           Main program for Naked Time and manages the application
 |   |   |-- TimeWatch/                  watchOS app that runs Pomodoros on the watch
 |   |   |   |-- Sources/WatchPomodoroTimer.swift  Times a Pomodoro with a local notification

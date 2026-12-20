@@ -2,17 +2,16 @@
 // Licensed under the Naked Time license. See LICENSE.md for details.
 
 import AlarmKit
+import AppIntents
 import FirebaseAnalytics
 import SwiftData
 import SwiftUI
 import TimeShare
 
 struct MainView: View {
-    @Environment(\.modelContext) private var modelContext
+    @Environment(PomodoroTimer.self) private var timer
     @Environment(\.openURL) private var openURL
 
-    @State private var alarmID: Alarm.ID?
-    @State private var endDate: Date?
     @State private var showingSettings = false
     @State private var showingAnalyticsPrompt = false
     @State private var showingCrashReportingPrompt = false
@@ -22,9 +21,7 @@ struct MainView: View {
     @AppStorage(CrashReportingConsent.defaultsKey) private var crashReportingEnabled = false
     @AppStorage(CrashReportingConsent.promptedKey) private var crashReportingPrompted = false
 
-    private var isRunning: Bool { endDate != nil }
-
-    private var store: PomodoroStore { PomodoroStore(context: modelContext) }
+    private var isRunning: Bool { timer.running != nil }
 
     var body: some View {
         NavigationStack {
@@ -107,7 +104,7 @@ struct MainView: View {
             TimelineView(.animation(paused: !isRunning)) { context in
                 PomodoroGauge(
                     remaining: remainingTime(at: context.date),
-                    duration: Pomodoro.duration
+                    duration: timer.running?.duration ?? Pomodoro.defaultDuration
                 )
             }
 
@@ -126,149 +123,36 @@ struct MainView: View {
         .analyticsScreen(name: "Main", class: "MainView")
         .task {
             // Catch up on what happened while the app was not running.
-            syncWithAlarms()
+            timer.sync(now: .now)
 
             // An update can be older than the Pomodoro just started, so it
             // only signals that the current alarms should be read.
             for await _ in AlarmManager.shared.alarmUpdates {
-                syncWithAlarms()
+                timer.sync(now: .now)
             }
-        }
-    }
-
-    /// Brings the history and the timer up to date with the current alarms.
-    private func syncWithAlarms() {
-        do {
-            let states = Dictionary(
-                uniqueKeysWithValues: try AlarmManager.shared.alarms.map { ($0.id, $0.state) }
-            )
-            let now = Date.now
-
-            if let alarmID, states[alarmID] == .alerting {
-                try store.complete(publicID: alarmID, at: now)
-            }
-            let running = try store.reconcile(activeAlarms: states, now: now)
-
-            if let alarmID {
-                // A missing alarm was cancelled or dismissed.
-                if states[alarmID] == nil || states[alarmID] == .alerting {
-                    resetPomodoro()
-                }
-            } else if let running {
-                // Resume the timer after a relaunch.
-                alarmID = running.publicID
-                endDate = running.scheduledEndTime
-            }
-            PhoneConnectivity.shared.publishRunning(running)
-        } catch {
-            print("Error updating the Pomodoro history: \(error)")
         }
     }
 
     private func remainingTime(at date: Date) -> TimeInterval {
-        guard let endDate else {
-            return Pomodoro.duration
+        guard let running = timer.running else {
+            return Pomodoro.defaultDuration
         }
 
-        return min(max(endDate.timeIntervalSince(date), 0), Pomodoro.duration)
-    }
-
-    private func resetPomodoro() {
-        withAnimation {
-            alarmID = nil
-            endDate = nil
-        }
-        PhoneConnectivity.shared.publishRunning(nil)
+        return min(max(running.scheduledEndTime.timeIntervalSince(date), 0), running.duration)
     }
 
     private func startPomodoro() {
-        switch AlarmManager.shared.authorizationState {
-        case .authorized:
-            Task {
-                await performPomodoro()
-            }
-
-        case .denied:
-            showingAlarmsDeniedAlert = true
-
-        case .notDetermined:
-            requestAlarmKitAuthorization()
-
-        @unknown default:
-            print("Unknown authorization state.")
-        }
-    }
-
-    private func requestAlarmKitAuthorization() {
         Task {
             do {
-                switch try await AlarmManager.shared.requestAuthorization() {
-                case .authorized:
-                    await performPomodoro()
-
-                case .denied:
-                    showingAlarmsDeniedAlert = true
-
-                case .notDetermined:
-                    print("Authorization not determined. Please try again.")
-
-                @unknown default:
-                    print("Unknown authorization state.")
-                }
+                try await timer.start()
+                // Teaches the system that this is something to offer; the
+                // intents it runs itself are donated for us.
+                _ = try? await IntentDonationManager.shared.donate(intent: StartPomodoroIntent())
+            } catch PomodoroTimer.StartError.alarmsDenied {
+                showingAlarmsDeniedAlert = true
             } catch {
-                print("Error requesting authorization: \(error)")
+                print("Error starting the Pomodoro: \(error)")
             }
-        }
-    }
-
-    private func performPomodoro() async {
-        let countdownDuration = Alarm.CountdownDuration(
-            preAlert: Pomodoro.duration,
-            postAlert: nil
-        )
-
-        let alertPresentation = AlarmPresentation.Alert(
-            title: "pomodoro_alert_title"
-        )
-        let countdownPresentation = AlarmPresentation.Countdown(title: "pomodoro_countdown_title")
-        let presentation = AlarmPresentation(
-            alert: alertPresentation,
-            countdown: countdownPresentation
-        )
-        let attributes = AlarmAttributes<PomodoroMetadata>(
-            presentation: presentation,
-            metadata: PomodoroMetadata(),
-            tintColor: .green
-        )
-
-        let id = UUID.v7()
-        let alarmConfiguration = AlarmManager.AlarmConfiguration(
-            countdownDuration: countdownDuration,
-            attributes: attributes
-        )
-        // Taken before scheduling, so that the recorded end is never later than
-        // the alarm.
-        let startTime = Date.now
-        do {
-            _ = try await AlarmManager.shared.schedule(
-                id: id,
-                configuration: alarmConfiguration
-            )
-        } catch {
-            print("Error scheduling alarm: \(error)")
-            return
-        }
-
-        do {
-            let pomodoro = try store.start(publicID: id, at: startTime)
-            alarmID = id
-            endDate = pomodoro.scheduledEndTime
-            PhoneConnectivity.shared.publishRunning(pomodoro)
-        } catch {
-            // Never run a Pomodoro that is not recorded.
-            print("Error recording Pomodoro: \(error)")
-            modelContext.rollback()
-            try? AlarmManager.shared.cancel(id: id)
         }
     }
 }
@@ -357,6 +241,9 @@ private struct PomodoroGauge: View {
 }
 
 #Preview {
+    // swiftlint:disable:next force_try
+    let container = try! ModelContainer.pomodoros(inMemory: true)
     MainView()
-        .modelContainer(for: Pomodoro.self, inMemory: true)
+        .environment(PomodoroTimer(container: container))
+        .modelContainer(container)
 }
