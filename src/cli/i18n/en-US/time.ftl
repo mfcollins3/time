@@ -57,6 +57,22 @@ mcp-delete-confirm = Delete the Pomodoro that started at { $start } ({ $id })?
 mcp-delete-cancelled = Deletion cancelled. Nothing was changed.
 mcp-delete-not-found = No Pomodoro with the ID { $id } exists, so nothing was deleted.
 
+mcp-timer-title = Pomodoro timer
+mcp-timer-description = A countdown for a 25 minute Pomodoro. Click Start to begin; the Pomodoro is recorded in Naked Time and an alarm plays when it finishes.
+mcp-timer-shown = The Pomodoro timer is shown. Nothing is recorded until the user clicks Start, and the Pomodoro is recorded as complete when the 25 minutes are up.
+
+## MCP App
+app-start = Start
+app-start-again = Start another
+app-connecting = Connecting…
+app-starting = Starting…
+app-complete = Pomodoro complete
+app-recorded = Recorded in Naked Time.
+app-error-begin = The Pomodoro could not be started.
+app-error-finish = The Pomodoro could not be recorded as complete.
+app-alarm-blocked = The alarm could not be played here.
+app-time-remaining = Time remaining
+
 ## Pomodoro
 pomodoro-end-prompt = A Pomodoro is in progress. End it? (y/N)
 pomodoro-answer-yes = y
@@ -94,3 +110,5 @@ error-cursor-filter-mismatch = The cursor was issued for a different start_time 
 error-mcp-time-range = start_time must be earlier than end_time.
 error-mcp-limit = limit must be a whole number from 1 to { $max }.
 error-mcp-no-update-times = Provide start_time, end_time, or both.
+error-mcp-finish-too-early = It has not been { $minutes } minutes since the Pomodoro { $value } started, so it cannot be finished yet.
+error-mcp-already-finished = The Pomodoro { $value } was already finished.

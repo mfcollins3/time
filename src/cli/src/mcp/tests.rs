@@ -7,9 +7,10 @@
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
+use jiff::{SignedDuration, Timestamp};
 use rmcp::model::{
     CallToolRequestParams, CallToolResult, ClientCapabilities, ClientInfo, ElicitRequestParams,
-    ElicitResult, ElicitationAction, Implementation,
+    ElicitResult, ElicitationAction, Implementation, ReadResourceRequestParams,
 };
 use rmcp::service::{RequestContext, RoleClient, RunningService};
 use rmcp::{ClientHandler, ErrorData as McpError, ServiceExt};
@@ -83,6 +84,10 @@ async fn harness(answer: Option<(ElicitationAction, Option<Value>)>) -> Harness 
 }
 
 impl Harness {
+    fn db(&self) -> std::sync::MutexGuard<'_, Database> {
+        self.db.lock().unwrap()
+    }
+
     async fn call(&self, tool: &'static str, args: Value) -> CallToolResult {
         let Value::Object(args) = args else {
             panic!("arguments must be an object");
@@ -138,8 +143,10 @@ fn ids(page: &Value) -> Vec<String> {
         .collect()
 }
 
+const TIMER_URI: &str = "ui://naked-time/pomodoro-timer.html";
+
 #[tokio::test]
-async fn the_server_advertises_five_annotated_tools() {
+async fn the_server_advertises_eight_annotated_tools() {
     let h = harness(None).await;
     let tools = h.client.list_all_tools().await.unwrap();
     let mut names: Vec<_> = tools.iter().map(|t| t.name.to_string()).collect();
@@ -148,9 +155,12 @@ async fn the_server_advertises_five_annotated_tools() {
         names,
         [
             "add_pomodoro",
+            "begin_pomodoro",
             "delete_pomodoro",
+            "finish_pomodoro",
             "get_pomodoro",
             "list_pomodoros",
+            "show_pomodoro_timer",
             "update_pomodoro"
         ]
     );
@@ -160,11 +170,213 @@ async fn the_server_advertises_five_annotated_tools() {
         assert!(a.read_only_hint.is_some(), "{} read_only", tool.name);
         assert!(a.destructive_hint.is_some(), "{} destructive", tool.name);
         assert!(tool.description.is_some(), "{} description", tool.name);
-        let reads = matches!(tool.name.as_ref(), "list_pomodoros" | "get_pomodoro");
+        let reads = matches!(
+            tool.name.as_ref(),
+            "list_pomodoros" | "get_pomodoro" | "show_pomodoro_timer"
+        );
         assert_eq!(a.read_only_hint, Some(reads), "{}", tool.name);
         let destroys = tool.name == "delete_pomodoro";
         assert_eq!(a.destructive_hint, Some(destroys), "{}", tool.name);
     }
+}
+
+#[tokio::test]
+async fn the_timer_tools_link_to_the_view_and_say_who_may_call_them() {
+    let h = harness(None).await;
+    let tools = h.client.list_all_tools().await.unwrap();
+    let ui = |name: &str| -> Option<Value> {
+        let tool = tools.iter().find(|t| t.name == name).unwrap();
+        serde_json::to_value(&tool.meta).unwrap()["ui"]
+            .clone()
+            .into()
+    };
+
+    let show = ui("show_pomodoro_timer").unwrap();
+    assert_eq!(show["resourceUri"], TIMER_URI);
+    assert_eq!(show["visibility"], json!(["model", "app"]));
+    for name in ["begin_pomodoro", "finish_pomodoro"] {
+        let ui = ui(name).unwrap();
+        assert_eq!(ui["resourceUri"], TIMER_URI, "{name}");
+        assert_eq!(ui["visibility"], json!(["app"]), "{name}");
+    }
+    // The tools that are not part of the timer have no view.
+    for name in ["list_pomodoros", "get_pomodoro", "add_pomodoro"] {
+        let tool = tools.iter().find(|t| t.name == name).unwrap();
+        assert!(tool.meta.is_none(), "{name}");
+    }
+}
+
+#[tokio::test]
+async fn the_timer_view_is_served_as_an_mcp_app_resource() {
+    let h = harness(None).await;
+    let info = h.client.peer_info().expect("initialized");
+    assert!(info.capabilities.resources.is_some());
+
+    let listed = h.client.list_all_resources().await.unwrap();
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0].uri, TIMER_URI);
+    assert_eq!(
+        listed[0].mime_type.as_deref(),
+        Some("text/html;profile=mcp-app")
+    );
+
+    let read = h
+        .client
+        .read_resource(ReadResourceRequestParams::new(TIMER_URI))
+        .await
+        .unwrap();
+    assert_eq!(read.contents.len(), 1);
+    let content = serde_json::to_value(&read.contents[0]).unwrap();
+    assert_eq!(content["uri"], TIMER_URI);
+    assert_eq!(content["mimeType"], "text/html;profile=mcp-app");
+    assert_eq!(content["_meta"]["ui"]["prefersBorder"], true);
+    let html = content["text"].as_str().unwrap();
+    assert!(html.contains("<html"), "{}", &html[..html.len().min(200)]);
+}
+
+#[tokio::test]
+async fn the_timer_view_carries_localized_strings_in_place_of_the_placeholder() {
+    let h = harness(None).await;
+    let read = h
+        .client
+        .read_resource(ReadResourceRequestParams::new(TIMER_URI))
+        .await
+        .unwrap();
+    let content = serde_json::to_value(&read.contents[0]).unwrap();
+    let html = content["text"].as_str().unwrap();
+
+    let marker = "<script id=\"naked-time-strings\" type=\"application/json\">";
+    let from = html.find(marker).expect("strings script") + marker.len();
+    let json_text = &html[from..from + html[from..].find("</script>").unwrap()];
+    let strings: Value = serde_json::from_str(json_text).unwrap();
+    for key in [
+        "start",
+        "startAgain",
+        "connecting",
+        "starting",
+        "complete",
+        "recorded",
+        "errorBegin",
+        "errorFinish",
+        "alarmBlocked",
+        "timeRemaining",
+    ] {
+        let text = strings[key].as_str().unwrap_or_default();
+        assert!(!text.is_empty(), "missing string {key}: {strings}");
+    }
+    assert_eq!(strings["start"], "Start");
+}
+
+#[tokio::test]
+async fn reading_an_unknown_resource_is_an_error() {
+    let h = harness(None).await;
+    let result = h
+        .client
+        .read_resource(ReadResourceRequestParams::new(
+            "ui://naked-time/nothing.html",
+        ))
+        .await;
+    assert!(result.is_err());
+}
+
+#[tokio::test]
+async fn showing_the_timer_records_nothing() {
+    let h = harness(None).await;
+    let shown = h.ok("show_pomodoro_timer", json!({})).await;
+    assert_eq!(shown["duration_seconds"], 1500);
+    let page = h.ok("list_pomodoros", json!({})).await;
+    assert!(page["pomodoros"].as_array().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn showing_the_timer_gives_text_for_clients_without_apps() {
+    let h = harness(None).await;
+    let result = h.call("show_pomodoro_timer", json!({})).await;
+    let text = serde_json::to_value(&result.content[0]).unwrap()["text"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert!(text.contains("Start"), "{text}");
+}
+
+#[tokio::test]
+async fn beginning_a_pomodoro_records_an_unfinished_one() {
+    let h = harness(None).await;
+    let begun = h.ok("begin_pomodoro", json!({})).await;
+    assert_eq!(begun["status"], "incomplete");
+    assert_eq!(begun["end_time"], Value::Null);
+    assert_eq!(begun["duration_seconds"], 1500);
+    let id = begun["id"].as_str().unwrap();
+    let got = h.ok("get_pomodoro", json!({ "id": id })).await;
+    assert_eq!(got["start_time"], begun["start_time"]);
+    assert_eq!(got["status"], "incomplete");
+}
+
+#[tokio::test]
+async fn finishing_straight_after_beginning_is_too_early_and_changes_nothing() {
+    let h = harness(None).await;
+    let begun = h.ok("begin_pomodoro", json!({})).await;
+    let id = begun["id"].as_str().unwrap();
+
+    let error = h.err("finish_pomodoro", json!({ "id": id })).await;
+
+    assert!(error.contains("not been 25 minutes"), "{error}");
+    let got = h.ok("get_pomodoro", json!({ "id": id })).await;
+    assert_eq!(got["status"], "incomplete");
+}
+
+#[tokio::test]
+async fn a_pomodoro_can_be_finished_once_its_time_has_passed() {
+    let h = harness(None).await;
+    let begun = h.ok("begin_pomodoro", json!({})).await;
+    let id = begun["id"].as_str().unwrap();
+    let started = Timestamp::now() - SignedDuration::from_secs(1500);
+    h.db().backdate_start(&id.parse().unwrap(), started);
+
+    let finished = h.ok("finish_pomodoro", json!({ "id": id })).await;
+
+    assert_eq!(finished["id"], id);
+    assert_eq!(finished["status"], "completed");
+    assert!(finished["end_time"].is_string());
+    let got = h.ok("get_pomodoro", json!({ "id": id })).await;
+    assert_eq!(got["status"], "completed");
+}
+
+#[tokio::test]
+async fn finishing_allows_a_few_seconds_of_clock_slack() {
+    let h = harness(None).await;
+    let begun = h.ok("begin_pomodoro", json!({})).await;
+    let id = begun["id"].as_str().unwrap();
+    let started = Timestamp::now() - SignedDuration::from_secs(1500 - 4);
+    h.db().backdate_start(&id.parse().unwrap(), started);
+
+    let finished = h.ok("finish_pomodoro", json!({ "id": id })).await;
+
+    assert_eq!(finished["status"], "completed");
+}
+
+#[tokio::test]
+async fn a_pomodoro_cannot_be_finished_twice() {
+    let h = harness(None).await;
+    let begun = h.ok("begin_pomodoro", json!({})).await;
+    let id = begun["id"].as_str().unwrap();
+    let started = Timestamp::now() - SignedDuration::from_secs(1500);
+    h.db().backdate_start(&id.parse().unwrap(), started);
+    h.ok("finish_pomodoro", json!({ "id": id })).await;
+
+    let error = h.err("finish_pomodoro", json!({ "id": id })).await;
+
+    assert!(error.contains("already finished"), "{error}");
+}
+
+#[tokio::test]
+async fn finishing_reports_unknown_and_malformed_ids() {
+    let h = harness(None).await;
+    let unknown = Uuid::now_v7().to_string();
+    let error = h.err("finish_pomodoro", json!({ "id": unknown })).await;
+    assert!(error.contains(&unknown), "{error}");
+    let error = h.err("finish_pomodoro", json!({ "id": "nope" })).await;
+    assert!(error.contains("nope"), "{error}");
 }
 
 #[tokio::test]
@@ -554,7 +766,7 @@ mod http {
             .serve(StreamableHttpClientTransport::from_uri(url))
             .await
             .unwrap();
-        assert_eq!(client.list_all_tools().await.unwrap().len(), 5);
+        assert_eq!(client.list_all_tools().await.unwrap().len(), 8);
         let added = client
             .call_tool(
                 CallToolRequestParams::new("add_pomodoro").with_arguments(

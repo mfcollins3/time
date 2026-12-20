@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use jiff::Timestamp;
+use jiff::{SignedDuration, Timestamp};
 use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -161,6 +161,19 @@ pub enum AddOutcome {
     DuplicateId,
 }
 
+/// Result of [`Database::finish_pomodoro`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FinishOutcome {
+    /// The Pomodoro now has an end time.
+    Finished(Pomodoro),
+    /// No live Pomodoro has that public ID.
+    NotFound,
+    /// The Pomodoro already has an end time, which is left unchanged.
+    AlreadyFinished,
+    /// Less than the minimum duration has passed since the Pomodoro started.
+    TooEarly,
+}
+
 /// Formats `ts` like the timestamps stored in the database so that text
 /// comparison is chronological.
 fn to_stored(ts: Timestamp) -> String {
@@ -198,6 +211,68 @@ impl Database {
             [Uuid::now_v7().to_string()],
         )?;
         Ok(self.conn.last_insert_rowid())
+    }
+
+    /// Records a new Pomodoro starting now and returns it.
+    pub fn begin_pomodoro(&self) -> rusqlite::Result<Pomodoro> {
+        let id = self.start_pomodoro()?;
+        self.conn.query_row(
+            "SELECT public_id, start_time, end_time, deleted_at FROM pomodoros WHERE id = ?1",
+            [id],
+            |r| {
+                Ok(Pomodoro {
+                    public_id: r.get(0)?,
+                    start_time: r.get(1)?,
+                    end_time: r.get(2)?,
+                    deleted_at: r.get(3)?,
+                })
+            },
+        )
+    }
+
+    /// Ends the unfinished Pomodoro `public_id` at `now`, provided that at
+    /// least `min` has passed since it started. A Pomodoro that is unknown,
+    /// deleted, or already finished is left unchanged.
+    pub fn finish_pomodoro(
+        &self,
+        public_id: &Uuid,
+        now: Timestamp,
+        min: SignedDuration,
+    ) -> rusqlite::Result<FinishOutcome> {
+        let Some(pomodoro) = self.get_pomodoro(public_id)? else {
+            return Ok(FinishOutcome::NotFound);
+        };
+        if pomodoro.is_completed() {
+            return Ok(FinishOutcome::AlreadyFinished);
+        }
+        let start: Timestamp = pomodoro.start_time.parse().map_err(|e| {
+            rusqlite::Error::FromSqlConversionFailure(1, rusqlite::types::Type::Text, Box::new(e))
+        })?;
+        if now.duration_since(start) < min {
+            return Ok(FinishOutcome::TooEarly);
+        }
+        let end = to_stored(now);
+        self.conn.execute(
+            "UPDATE pomodoros SET end_time = ?1
+             WHERE public_id = ?2 AND end_time IS NULL AND deleted_at IS NULL",
+            [&end, &public_id.to_string()],
+        )?;
+        Ok(FinishOutcome::Finished(Pomodoro {
+            end_time: Some(end),
+            ..pomodoro
+        }))
+    }
+
+    /// Moves the start time of a Pomodoro, so tests can finish one without
+    /// waiting for a whole Pomodoro to pass.
+    #[cfg(test)]
+    pub(crate) fn backdate_start(&self, public_id: &Uuid, start: Timestamp) {
+        self.conn
+            .execute(
+                "UPDATE pomodoros SET start_time = ?1 WHERE public_id = ?2",
+                [to_stored(start), public_id.to_string()],
+            )
+            .unwrap();
     }
 
     /// Records a completed Pomodoro with the given public ID and times.
@@ -468,6 +543,126 @@ mod tests {
             && b.iter()
                 .enumerate()
                 .all(|(i, c)| [4, 7, 10, 13, 16, 19, 23].contains(&i) || c.is_ascii_digit())
+    }
+
+    const MIN: SignedDuration = SignedDuration::from_secs(1500);
+
+    #[test]
+    fn begin_pomodoro_records_an_unfinished_pomodoro() {
+        let db = memory();
+        let pomodoro = db.begin_pomodoro().unwrap();
+        assert!(!pomodoro.is_completed());
+        assert!(is_timestamp(&pomodoro.start_time));
+        assert!(Uuid::parse_str(&pomodoro.public_id).is_ok());
+        assert_eq!(
+            db.get_pomodoro(&pomodoro.public_id.parse().unwrap())
+                .unwrap(),
+            Some(pomodoro)
+        );
+    }
+
+    #[test]
+    fn finish_pomodoro_completes_it_once_enough_time_has_passed() {
+        let db = memory();
+        let pomodoro = db.begin_pomodoro().unwrap();
+        let id: Uuid = pomodoro.public_id.parse().unwrap();
+        let start: Timestamp = pomodoro.start_time.parse().unwrap();
+        let now = start + MIN;
+
+        let outcome = db.finish_pomodoro(&id, now, MIN).unwrap();
+
+        let FinishOutcome::Finished(finished) = outcome else {
+            panic!("expected Finished, got {outcome:?}");
+        };
+        assert_eq!(finished.public_id, pomodoro.public_id);
+        assert_eq!(finished.end_time, Some(to_stored(now)));
+        assert_eq!(db.get_pomodoro(&id).unwrap(), Some(finished));
+    }
+
+    #[test]
+    fn finish_pomodoro_records_the_given_time_when_later_than_the_minimum() {
+        let db = memory();
+        let pomodoro = db.begin_pomodoro().unwrap();
+        let id: Uuid = pomodoro.public_id.parse().unwrap();
+        let start: Timestamp = pomodoro.start_time.parse().unwrap();
+        let now = start + MIN + SignedDuration::from_secs(90);
+
+        let FinishOutcome::Finished(finished) = db.finish_pomodoro(&id, now, MIN).unwrap() else {
+            panic!("expected Finished");
+        };
+        assert_eq!(finished.end_time, Some(to_stored(now)));
+    }
+
+    #[test]
+    fn finish_pomodoro_is_too_early_one_millisecond_before_the_minimum() {
+        let db = memory();
+        let pomodoro = db.begin_pomodoro().unwrap();
+        let id: Uuid = pomodoro.public_id.parse().unwrap();
+        let start: Timestamp = pomodoro.start_time.parse().unwrap();
+        let now = start + MIN - SignedDuration::from_millis(1);
+
+        assert_eq!(
+            db.finish_pomodoro(&id, now, MIN).unwrap(),
+            FinishOutcome::TooEarly
+        );
+        assert!(!db.get_pomodoro(&id).unwrap().unwrap().is_completed());
+    }
+
+    #[test]
+    fn finish_pomodoro_twice_reports_already_finished_and_keeps_the_first_end() {
+        let db = memory();
+        let pomodoro = db.begin_pomodoro().unwrap();
+        let id: Uuid = pomodoro.public_id.parse().unwrap();
+        let start: Timestamp = pomodoro.start_time.parse().unwrap();
+        let first = start + MIN;
+        db.finish_pomodoro(&id, first, MIN).unwrap();
+
+        let second = db
+            .finish_pomodoro(&id, first + SignedDuration::from_secs(60), MIN)
+            .unwrap();
+
+        assert_eq!(second, FinishOutcome::AlreadyFinished);
+        assert_eq!(
+            db.get_pomodoro(&id).unwrap().unwrap().end_time,
+            Some(to_stored(first))
+        );
+    }
+
+    #[test]
+    fn finish_pomodoro_with_an_unknown_id_is_not_found() {
+        let db = memory();
+        let outcome = db
+            .finish_pomodoro(&Uuid::now_v7(), Timestamp::now(), MIN)
+            .unwrap();
+        assert_eq!(outcome, FinishOutcome::NotFound);
+    }
+
+    #[test]
+    fn finish_pomodoro_on_a_deleted_pomodoro_is_not_found() {
+        let db = memory();
+        let pomodoro = db.begin_pomodoro().unwrap();
+        let id: Uuid = pomodoro.public_id.parse().unwrap();
+        let long_ago: Timestamp = "2020-01-01T00:00:00Z".parse().unwrap();
+        db.backdate_start(&id, long_ago);
+        db.delete_pomodoro(&id).unwrap();
+
+        let outcome = db.finish_pomodoro(&id, Timestamp::now(), MIN).unwrap();
+
+        assert_eq!(outcome, FinishOutcome::NotFound);
+    }
+
+    #[test]
+    fn finish_pomodoro_works_for_a_backdated_start() {
+        let db = memory();
+        let pomodoro = db.begin_pomodoro().unwrap();
+        let id: Uuid = pomodoro.public_id.parse().unwrap();
+        let now = Timestamp::now();
+        db.backdate_start(&id, now - MIN);
+
+        assert!(matches!(
+            db.finish_pomodoro(&id, now, MIN).unwrap(),
+            FinishOutcome::Finished(_)
+        ));
     }
 
     #[test]

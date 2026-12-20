@@ -1,0 +1,98 @@
+/*
+ * Copyright 2026 Michael F. Collins, III
+ * Licensed under the Naked Time license. See LICENSE.md for details.
+ */
+
+:root {
+  --ring-success: #2e9e4f;
+  --ring-warning: #e6b800;
+  --ring-danger: #d93025;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans, system-ui, sans-serif);
+  color: var(--color-text-primary, #1a1a1a);
+  background: var(--color-background-primary, transparent);
+}
+
+.timer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.5rem 1rem;
+}
+
+.ring {
+  position: relative;
+  width: min(14rem, 70vw);
+  aspect-ratio: 1;
+}
+
+.ring svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.ring circle {
+  fill: none;
+  stroke-width: 12;
+}
+
+.ring-track {
+  stroke: var(--color-border-secondary, rgba(128, 128, 128, 0.25));
+}
+
+.ring-progress {
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.25s linear, stroke 0.4s ease;
+}
+
+.ring-success { stroke: var(--ring-success); }
+.ring-warning { stroke: var(--ring-warning); }
+.ring-danger { stroke: var(--ring-danger); }
+
+.ring-time {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 2.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.messages {
+  min-height: 1.5rem;
+  text-align: center;
+}
+
+.messages p,
+.timer > p {
+  margin: 0.25rem 0;
+}
+
+.complete {
+  font-weight: 600;
+}
+
+.error {
+  color: var(--color-text-danger, #d93025);
+}
+
+.start {
+  font: inherit;
+  padding: 0.6rem 2rem;
+  border-radius: var(--border-radius-md, 8px);
+  border: 1px solid var(--color-border-primary, #888);
+  background: var(--color-background-inverse, #1a1a1a);
+  color: var(--color-text-inverse, #fff);
+  cursor: pointer;
+}
+
+.start:focus-visible {
+  outline: 2px solid var(--ring-success);
+  outline-offset: 2px;
+}

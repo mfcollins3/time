@@ -3,6 +3,7 @@
 
 //! A Model Context Protocol (MCP) server that exposes the Pomodoro database.
 
+pub mod app;
 mod tools;
 pub mod transport;
 
@@ -12,15 +13,21 @@ mod tests;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use rmcp::handler::server::router::tool::ToolRouter;
-use rmcp::model::{Implementation, ServerCapabilities, ServerInfo};
-use rmcp::{ServerHandler, tool_handler};
+use rmcp::model::{
+    Implementation, ListResourcesResult, PaginatedRequestParams, ReadResourceRequestParams,
+    ReadResourceResult, ServerCapabilities, ServerInfo,
+};
+use rmcp::service::{RequestContext, RoleServer};
+use rmcp::{ErrorData as McpError, ServerHandler, tool_handler};
 
 use crate::db::Database;
 
 const INSTRUCTIONS: &str = "Naked Time records Pomodoros: 25-minute focus sessions. \
 Use list_pomodoros to browse them (newest first, paged with a cursor), get_pomodoro to \
 read one, add_pomodoro to record a finished one, update_pomodoro to change its times, and \
-delete_pomodoro to remove one. Times are returned as UTC ISO-8601 timestamps.";
+delete_pomodoro to remove one. To do a Pomodoro now, call show_pomodoro_timer: it shows a \
+countdown that records the Pomodoro when the user clicks Start. Times are returned as UTC \
+ISO-8601 timestamps.";
 
 /// The MCP server. It is cheap to clone: every clone shares one database
 /// connection, which is how the HTTP transport gives each session a handler.
@@ -48,8 +55,29 @@ impl NakedTimeServer {
 #[tool_handler(router = self.tool_router)]
 impl ServerHandler for NakedTimeServer {
     fn get_info(&self) -> ServerInfo {
-        ServerInfo::new(ServerCapabilities::builder().enable_tools().build())
-            .with_server_info(Implementation::new("naked-time", env!("CARGO_PKG_VERSION")))
-            .with_instructions(INSTRUCTIONS)
+        ServerInfo::new(
+            ServerCapabilities::builder()
+                .enable_tools()
+                .enable_resources()
+                .build(),
+        )
+        .with_server_info(Implementation::new("naked-time", env!("CARGO_PKG_VERSION")))
+        .with_instructions(INSTRUCTIONS)
+    }
+
+    async fn list_resources(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<ListResourcesResult, McpError> {
+        Ok(app::list())
+    }
+
+    async fn read_resource(
+        &self,
+        request: ReadResourceRequestParams,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<ReadResourceResult, McpError> {
+        app::read(&request.uri)
     }
 }
