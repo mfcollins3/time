@@ -14,7 +14,9 @@ use clap::{
 };
 
 use crate::commands::mcp::HttpArgs;
-use crate::commands::pomodoro::{AddArgs, DeleteArgs, ListArgs, POMODORO_SECONDS, UpdateArgs};
+use crate::commands::pomodoro::{
+    AddArgs, DeleteArgs, ListArgs, POMODORO_SECONDS, RestoreArgs, UpdateArgs,
+};
 use crate::i18n::fl;
 
 // User-facing text is not set here. It is applied from the localized
@@ -45,6 +47,7 @@ enum PomodoroCommand {
     Start,
     List(ListArgs),
     Delete(DeleteArgs),
+    Restore(RestoreArgs),
     Update(UpdateArgs),
     Add(AddArgs),
 }
@@ -68,6 +71,7 @@ fn localize(cmd: ClapCommand, root: bool) -> ClapCommand {
         }
         "list" => Some(fl!("cmd-pomodoro-list-about")),
         "delete" => Some(fl!("cmd-pomodoro-delete-about")),
+        "restore" => Some(fl!("cmd-pomodoro-restore-about")),
         "update" => Some(fl!("cmd-pomodoro-update-about")),
         "add" => Some(fl!("cmd-pomodoro-add-about")),
         _ => None,
@@ -125,6 +129,12 @@ fn localize(cmd: ClapCommand, root: bool) -> ClapCommand {
     if cmd.get_name() == "delete" {
         cmd = cmd.mut_arg("id", |a| {
             a.help(fl!("arg-pomodoro-id-help"))
+                .value_name(fl!("arg-pomodoro-id-placeholder"))
+        });
+    }
+    if cmd.get_name() == "restore" {
+        cmd = cmd.mut_arg("id", |a| {
+            a.help(fl!("arg-restore-pomodoro-id-help"))
                 .value_name(fl!("arg-pomodoro-id-placeholder"))
         });
     }
@@ -197,6 +207,7 @@ fn main() -> ExitCode {
         Command::Pomodoro(PomodoroCommand::Start) => commands::pomodoro::start(),
         Command::Pomodoro(PomodoroCommand::List(args)) => commands::pomodoro::list(args),
         Command::Pomodoro(PomodoroCommand::Delete(args)) => commands::pomodoro::delete(args),
+        Command::Pomodoro(PomodoroCommand::Restore(args)) => commands::pomodoro::restore(args),
         Command::Pomodoro(PomodoroCommand::Update(args)) => commands::pomodoro::update(args),
         Command::Pomodoro(PomodoroCommand::Add(args)) => commands::pomodoro::add(args),
         Command::Mcp(McpCommand::Stdio) => commands::mcp::stdio(),
@@ -368,6 +379,29 @@ mod tests {
         );
         assert!(parse(&["naked-time", "pomodoro", "delete"]).is_err());
         assert!(parse(&["naked-time", "pomodoro", "delete", "nope"]).is_err());
+    }
+
+    #[test]
+    fn restore_help_is_localized() {
+        let text = help(&["naked-time", "pomodoro", "restore", "--help"]);
+        assert!(text.contains("Restore a deleted Pomodoro"), "{text}");
+        assert!(text.contains("<ID>"), "{text}");
+    }
+
+    #[test]
+    fn restore_arguments_parse_and_validate() {
+        let parse = |args: &[&str]| localized_command().try_get_matches_from(args);
+        assert!(
+            parse(&[
+                "naked-time",
+                "pomodoro",
+                "restore",
+                "0198f2a4-7b3c-7d5e-9a1b-2c3d4e5f6a7b"
+            ])
+            .is_ok()
+        );
+        assert!(parse(&["naked-time", "pomodoro", "restore"]).is_err());
+        assert!(parse(&["naked-time", "pomodoro", "restore", "nope"]).is_err());
     }
 
     #[test]

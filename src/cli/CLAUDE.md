@@ -131,7 +131,7 @@ cli/                        Directory containing the Naked Time command line pro
 |   |-- commands/
 |   |   |-- mcp.rs          The mcp stdio and http commands and port selection
 |   |   |-- mod.rs          Declares the command modules
-|   |   |-- pomodoro.rs     The pomodoro start, list, add, update, and delete commands
+|   |   |-- pomodoro.rs     The pomodoro start, list, add, update, delete, and restore commands
 |   |-- mcp/
 |   |   |-- mod.rs          The MCP server type and its server info
 |   |   |-- tools.rs        The five MCP tools (list, get, add, update, delete)
