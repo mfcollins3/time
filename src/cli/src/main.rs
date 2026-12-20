@@ -507,6 +507,21 @@ mod tests {
     }
 
     #[test]
+    fn the_mcpb_manifest_launches_a_command_that_parses() {
+        let manifest: serde_json::Value =
+            serde_json::from_str(include_str!("../mcpb/manifest.json")).unwrap();
+        let mut args = vec!["naked-time".to_string()];
+        args.extend(
+            manifest["server"]["mcp_config"]["args"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|arg| arg.as_str().unwrap().to_string()),
+        );
+        assert!(localized_command().try_get_matches_from(args).is_ok());
+    }
+
+    #[test]
     fn mcp_http_arguments_parse_and_validate() {
         let parse = |extra: &[&str]| {
             let mut args = vec!["naked-time", "mcp", "http"];

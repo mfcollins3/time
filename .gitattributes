@@ -15,6 +15,7 @@
 *.md                text eol=lf
 *.mdx               text eol=lf
 *.mjs               text eol=lf
+*.mcpb              binary
 *.mp3               binary
 *.plist             text eol=lf
 *.png               binary

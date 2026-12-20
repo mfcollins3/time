@@ -59,7 +59,31 @@ understand who can connect to the address you choose. Naked Time prints a
 warning when it listens on anything but your own computer.
 :::
 
+## Install in Claude Desktop
+
+The easiest way to use Naked Time with Claude Desktop is the MCP bundle. You do
+not need to install the command line tool or edit any files.
+
+1. Download the `.mcpb` file for your computer from the
+   [releases page](https://github.com/mfcollins3/time/releases). The name ends
+   with your platform: `aarch64-apple-darwin` (Mac with Apple silicon),
+   `x86_64-pc-windows-msvc` or `aarch64-pc-windows-msvc` (Windows x64 or ARM64),
+   or `x86_64-unknown-linux-gnu` or `aarch64-unknown-linux-gnu` (Linux x64 or
+   ARM64).
+2. Open the file, or drag it onto Claude Desktop, and choose **Install**. You
+   can manage it later in **Settings** > **Extensions**.
+
+The bundle contains the same signed `naked-time` program as the other
+downloads, and it works with the same Pomodoros as the command line. The bundle
+file itself is not signed, so Claude Desktop may say that the extension is from
+an unverified publisher. On Linux, Naked Time also needs the ALSA library
+(`libasound2`) from your system package manager.
+
 ## Connect an assistant
+
+The following steps are for assistants that you configure yourself, such as
+Claude Code, or if you installed the command line tool and prefer to use it.
+
 
 To add the server to Claude Code:
 

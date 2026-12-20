@@ -58,6 +58,12 @@ sudo dnf install ./naked-time-*.rpm
 Both packages also install the ALSA audio library. You can also extract the
 `.tar.gz` archive, which requires `libasound2` (ALSA).
 
+## Claude Desktop
+
+To let Claude Desktop work with your Pomodoros, download the `.mcpb` bundle for
+your platform from the releases page and open it. See [Use Naked Time with an
+AI assistant](/time/guides/mcp-server/#install-in-claude-desktop).
+
 ## Run Naked Time
 
 Start a Pomodoro with:
