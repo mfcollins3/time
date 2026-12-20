@@ -11,8 +11,25 @@ let package = Package(
     products: [
         .library(name: "TimeShare", targets: ["TimeShare"])
     ],
+    dependencies: [
+        .package(
+            url: "https://github.com/SimplyDanny/SwiftLintPlugins",
+            exact: "0.65.1"
+        )
+    ],
     targets: [
-        .target(name: "TimeShare"),
-        .testTarget(name: "TimeShareTests", dependencies: ["TimeShare"])
+        .target(
+            name: "TimeShare",
+            plugins: [
+                .plugin(name: "SwiftLintBuildToolPlugin", package: "SwiftLintPlugins")
+            ]
+        ),
+        .testTarget(
+            name: "TimeShareTests",
+            dependencies: ["TimeShare"],
+            plugins: [
+                .plugin(name: "SwiftLintBuildToolPlugin", package: "SwiftLintPlugins")
+            ]
+        )
     ]
 )

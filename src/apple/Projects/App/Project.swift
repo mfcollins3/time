@@ -66,7 +66,7 @@ let project = Project(
             dependencies: [
                 .external(name: "FirebaseAnalyticsCore"),
                 .external(name: "FirebaseCrashlytics"),
-                .package(product: "SwiftLintPlugins", type: .plugin),
+                .package(product: "SwiftLintBuildToolPlugin", type: .plugin),
                 .external(name: "TimeShare"),
                 .target(name: "TimeWatch"),
                 .target(name: "TimeWidgetExtension")
@@ -118,6 +118,7 @@ let project = Project(
                 "TimeWatch/Resources/**"
             ],
             dependencies: [
+                .package(product: "SwiftLintBuildToolPlugin", type: .plugin),
                 .external(name: "TimeShare")
             ],
             settings: .settings(
@@ -159,6 +160,7 @@ let project = Project(
                 "TimeWidgetExtension/Resources/**"
             ],
             dependencies: [
+                .package(product: "SwiftLintBuildToolPlugin", type: .plugin),
                 .external(name: "TimeShare")
             ],
             settings: .settings(
@@ -188,6 +190,7 @@ let project = Project(
                 "TimeTests/Sources/**"
             ],
             dependencies: [
+                .package(product: "SwiftLintBuildToolPlugin", type: .plugin),
                 .target(name: "Time"),
                 .external(name: "TimeShare")
             ]

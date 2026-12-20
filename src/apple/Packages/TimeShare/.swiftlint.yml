@@ -1,0 +1,12 @@
+# Copyright 2026 Michael F. Collins, III
+# Licensed under the Naked Time license. See LICENSE.md for details.
+
+# SwiftLint configuration for the TimeShare package. It inherits the app's
+# rules. The SwiftLint build tool plugin runs from this
+# directory (the package directory), so this file must stay here.
+
+parent_config: ../../Projects/App/.swiftlint.yml
+
+excluded:
+  - Derived
+  - .build
