@@ -342,6 +342,7 @@ pub fn list(args: ListArgs) -> Result<(), Box<dyn Error>> {
         since,
         until,
         limit: args.limit,
+        after: None,
     })?;
     render(&pomodoros, args.format, &tz, &mut stdout().lock())
 }
@@ -450,11 +451,11 @@ pub fn add(args: AddArgs) -> Result<(), Box<dyn Error>> {
 
 /// The fixed, unlocalized shape of a Pomodoro in CSV and JSON output.
 #[derive(Serialize)]
-struct Row<'a> {
-    id: &'a str,
-    start_time: &'a str,
-    end_time: Option<&'a str>,
-    status: &'static str,
+pub(crate) struct Row<'a> {
+    pub(crate) id: &'a str,
+    pub(crate) start_time: &'a str,
+    pub(crate) end_time: Option<&'a str>,
+    pub(crate) status: &'static str,
 }
 
 impl<'a> From<&'a Pomodoro> for Row<'a> {

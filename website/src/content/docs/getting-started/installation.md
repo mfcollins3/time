@@ -87,8 +87,10 @@ Delete a recorded Pomodoro by its ID (a UUID, shown in the `ID` column of
 naked-time pomodoro delete 0198f2a4-7b3c-7d5e-9a1b-2c3d4e5f6a7b
 ```
 
-The Pomodoro is deleted immediately, without a confirmation prompt. Deleting an
-ID that does not exist is not an error.
+The Pomodoro is deleted immediately, without a confirmation prompt, and no longer
+appears in `pomodoro list`. Its record is kept in the database rather than erased,
+and its ID cannot be used again. Deleting an ID that does not exist is not an
+error.
 
 To change when a recorded Pomodoro started or ended, pass its ID (shown in the
 `ID` column of `pomodoro list`) and at least one of `--start-time` or

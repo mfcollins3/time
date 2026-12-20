@@ -91,6 +91,7 @@ Full documentation is available at <https://mfcollins3.github.io/time/>.
 |   |   |   |-- alarm.mp3           Alarm sound that plays when a Pomodoro completes
 |   |   |-- src/                    Source code for the Naked Time application
 |   |   |   |-- db.rs               SQLite persistence for Pomodoros
+|   |   |   |-- mcp/                MCP server that exposes Pomodoros to AI assistants
 |   |   |   |-- main.rs             Main program for Naked Time's CLI/TUI application
 |   |   |-- Cargo.lock              Stores information on Rust crates used by Naked Time and what versions are currently in use
 |   |   |-- Cargo.toml              Rust manifest for the Naked Time product
@@ -176,8 +177,10 @@ To delete a recorded Pomodoro, pass its ID (a UUID, shown in the `ID` column of
 cargo run -- pomodoro delete 0198f2a4-7b3c-7d5e-9a1b-2c3d4e5f6a7b
 ```
 
-The Pomodoro is deleted immediately, without a confirmation prompt. Deleting an
-ID that does not exist is not an error.
+The Pomodoro is deleted immediately, without a confirmation prompt, and no longer
+appears in `pomodoro list`. Its record is kept in the database rather than erased,
+and its ID cannot be used again. Deleting an ID that does not exist is not an
+error.
 
 To change when a recorded Pomodoro started or ended, pass its ID (a UUID, shown
 in the `ID` column of `pomodoro list`) and at least one of `--start-time` or
@@ -205,6 +208,21 @@ accepted, and the start time must be earlier than the end time. A new UUIDv7 ID
 is generated for the Pomodoro unless you supply one with `--id`; it is an error
 to reuse the ID of a recorded Pomodoro. The recorded Pomodoro is shown as a
 table, or as CSV or JSON with `--format csv` or `--format json`.
+
+### Use Naked Time with an AI assistant
+
+`naked-time mcp` runs Naked Time as a Model Context Protocol (MCP) server, so an
+AI assistant can list, add, change, and delete Pomodoros:
+
+```bash
+cargo run -- mcp stdio                  # the assistant launches this itself
+cargo run -- mcp http --port 8765       # or PORT=8765; random port if neither
+```
+
+The HTTP server listens on `127.0.0.1` unless you pass `--host`, and has no
+authentication. See the
+[documentation](https://mfcollins3.github.io/time/guides/mcp-server/) for how to
+connect an assistant.
 
 ### Where Naked Time stores data
 
