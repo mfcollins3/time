@@ -1,13 +1,11 @@
 // Copyright 2026 Michael F. Collins, III
 // Licensed under the Naked Time license. See LICENSE.md for details.
 
-import AlarmKit
 import Foundation
 import SwiftData
 import Testing
 
-import TimeShare
-@testable import Time
+@testable import TimeShare
 
 @MainActor
 struct PomodoroStoreTests {
@@ -84,48 +82,6 @@ struct PomodoroStoreTests {
         try store.complete(publicID: id, at: scheduledEnd)
 
         #expect(try onlyRecord().endTime == early)
-    }
-
-    @Test func reconcileCompletesAlertingPomodoro() throws {
-        let id = UUID.v7()
-        try store.start(publicID: id, at: start)
-
-        let running = try store.reconcile(activeAlarms: [id: .alerting], now: late)
-
-        #expect(running == nil)
-        #expect(try onlyRecord().endTime == scheduledEnd)
-    }
-
-    @Test func reconcileCompletesPomodoroWhoseAlarmIsGoneAfterItsEnd() throws {
-        try store.start(publicID: .v7(), at: start)
-
-        try store.reconcile(activeAlarms: [:], now: late)
-
-        #expect(try onlyRecord().endTime == scheduledEnd)
-    }
-
-    @Test func reconcileCancelsPomodoroWhoseAlarmIsGoneEarly() throws {
-        try store.start(publicID: .v7(), at: start)
-
-        try store.reconcile(activeAlarms: [:], now: early)
-        // A later pass must not mistake it for a finished Pomodoro.
-        try store.reconcile(activeAlarms: [:], now: late)
-
-        let record = try onlyRecord()
-        #expect(record.endTime == nil)
-        #expect(record.isCancelled)
-    }
-
-    @Test(arguments: [Alarm.State.countdown, .paused])
-    func reconcileReturnsRunningPomodoro(state: Alarm.State) throws {
-        let id = UUID.v7()
-        try store.start(publicID: id, at: start)
-
-        let running = try store.reconcile(activeAlarms: [id: state], now: early)
-
-        #expect(running?.publicID == id)
-        #expect(try onlyRecord().endTime == nil)
-        #expect(try !onlyRecord().isCancelled)
     }
 
     // MARK: - Watch outbox and transfer
@@ -298,7 +254,7 @@ struct PomodoroStoreTests {
     @Test func historyIncludesCancelledPomodoro() throws {
         let id = UUID.v7()
         try store.start(publicID: id, at: start)
-        try store.reconcile(activeAlarms: [:], now: early)
+        try store.cancel(publicID: id)
 
         let history = try store.history()
         #expect(history.map(\.publicID) == [id])

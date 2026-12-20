@@ -4,7 +4,7 @@
 import Foundation
 import Testing
 
-@testable import Time
+@testable import TimeShare
 
 struct UUIDExtensionsTests {
     @Test func v7SetsVersionAndVariant() {

@@ -67,7 +67,7 @@ let project = Project(
                 .external(name: "FirebaseAnalyticsCore"),
                 .external(name: "FirebaseCrashlytics"),
                 .package(product: "SwiftLintPlugins", type: .plugin),
-                .target(name: "TimeShare"),
+                .external(name: "TimeShare"),
                 .target(name: "TimeWatch"),
                 .target(name: "TimeWidgetExtension")
             ],
@@ -88,34 +88,6 @@ let project = Project(
                         // (e.g. `NSData+GULGzip`), which are stripped without -ObjC.
                         "OTHER_LDFLAGS": ["$(inherited)", "-ObjC"]
                     ]) { _, new in new },
-                configurations: [
-                    .debug(name: .debug),
-                    .release(name: .release)
-                ]
-            )
-        ),
-        .target(
-            name: "TimeShare",
-            destinations: [
-                .appleWatch,
-                .iPad,
-                .iPhone
-            ],
-            product: .framework,
-            bundleId: "software.naked.time.share",
-            deploymentTargets: .multiplatform(iOS: "27.0", watchOS: "27.0"),
-            sources: [
-                "TimeShare/Sources/**"
-            ],
-            settings: .settings(
-                base: [
-                    "APPLICATION_EXTENSION_API_ONLY": true,
-                    "ENABLE_MODULE_VERIFIER": true,
-                    "MODULE_VERIFIER_SUPPORTED_LANGUAGE_STANDARDS": [
-                        "gnu11",
-                        "gnu++14"
-                    ]
-                ],
                 configurations: [
                     .debug(name: .debug),
                     .release(name: .release)
@@ -146,7 +118,7 @@ let project = Project(
                 "TimeWatch/Resources/**"
             ],
             dependencies: [
-                .target(name: "TimeShare")
+                .external(name: "TimeShare")
             ],
             settings: .settings(
                 base: SettingsDictionary()
@@ -187,7 +159,7 @@ let project = Project(
                 "TimeWidgetExtension/Resources/**"
             ],
             dependencies: [
-                .target(name: "TimeShare")
+                .external(name: "TimeShare")
             ],
             settings: .settings(
                 base: SettingsDictionary()
@@ -217,7 +189,7 @@ let project = Project(
             ],
             dependencies: [
                 .target(name: "Time"),
-                .target(name: "TimeShare")
+                .external(name: "TimeShare")
             ]
         )
     ]

@@ -61,6 +61,20 @@ the Tuist CLI:
 tuist install
 ```
 
+## Local Swift packages
+
+Shared code lives in local Swift packages under `Packages/`. To add one,
+reference it from `Tuist/Package.swift` with `.package(path:)`, set its product
+type in `PackageSettings` (`TimeShare` is a dynamic framework so the app and
+the widget extension share one copy), run `tuist install`, and depend on it
+with `.external(name:)`.
+
+Run a package's tests with `xcodebuild test -scheme TimeShare -destination
+'platform=iOS Simulator,name=iPhone 18 Pro'` from the package directory. Tuist
+writes a generated `TimeShare.xcodeproj` there that `xcodebuild` prefers over
+`Package.swift`, so run the tests before `tuist generate` or delete the
+generated `*.xcodeproj` and `Derived` first. CI runs them before generating.
+
 ## Signing and versioning
 
 The iOS app is configured in `Projects/App/Project.swift`:
@@ -151,14 +165,18 @@ apple/                                  Directory containing Naked Time apps for
 |   |   |   |-- PhoneConnectivity.swift  Receives Pomodoros done on the watch and publishes the running one to it
 |   |   |   |-- PomodoroStore+Alarms.swift  Reconciles Pomodoros with their AlarmKit alarms
 |   |   |   |-- TimeApp.swift           Main program for Naked Time and manages the application
-|   |   |-- TimeShare/Sources/          Framework shared by iOS, the widget extension, and watchOS
-|   |   |   |-- Pomodoro.swift          SwiftData model, schema versions, and container for the Pomodoro history
-|   |   |   |-- PomodoroStore.swift     Records, adds, updates, cancels, settles, and receives Pomodoros
-|   |   |   |-- PomodoroTransfer.swift  Pomodoro as sent between the watch and the iPhone
 |   |   |-- TimeWatch/                  watchOS app that runs Pomodoros on the watch
 |   |   |   |-- Sources/WatchPomodoroTimer.swift  Times a Pomodoro with a local notification
 |   |   |   |-- Sources/WatchSync.swift  Sends finished Pomodoros to the iPhone and mirrors the iPhone's running one
 |   |   |-- Project.swift               Project-level Tuist manifest for the Naked Time application.
+|-- Packages/                           Local Swift packages, integrated through Tuist/Package.swift
+|   |-- TimeShare/                      Package shared by iOS, the widget extension, and watchOS
+|   |   |-- Package.swift               Package manifest
+|   |   |-- Sources/TimeShare/
+|   |   |   |-- Pomodoro.swift          SwiftData model, schema versions, and container for the Pomodoro history
+|   |   |   |-- PomodoroStore.swift     Records, adds, updates, cancels, settles, and receives Pomodoros
+|   |   |   |-- PomodoroTransfer.swift  Pomodoro as sent between the watch and the iPhone
+|   |   |-- Tests/TimeShareTests/       Unit tests for the package
 |-- Tuist/                              Directory used by Tuist. Mainly stores Swift Package dependencies.
 |   |-- Package.swift                   Swift Package Manager manifest that list the dependencies for the Naked Time product
 |-- Tuist.swift                         Tuist manifest file containing configuration settings controlling how the Tuist CLI generates the source code
