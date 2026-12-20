@@ -111,6 +111,28 @@ naked-time pomodoro restore 0198f2a4-7b3c-7d5e-9a1b-2c3d4e5f6a7b
 The Pomodoro appears in `pomodoro list` again. Restoring an ID that does not
 exist, or that is not deleted, is an error.
 
+To permanently remove deleted Pomodoros from your database, use
+`pomodoro purge`:
+
+```sh
+naked-time pomodoro purge
+```
+
+With no arguments, this removes every deleted Pomodoro. To remove only some,
+pass their IDs, or use `--before` to remove the Pomodoros that were deleted
+before a time (a date, a local date and time, or an RFC 3339 timestamp):
+
+```sh
+naked-time pomodoro purge 0198f2a4-7b3c-7d5e-9a1b-2c3d4e5f6a7b
+naked-time pomodoro purge --before 2026-11-01
+```
+
+`--before` cannot be combined with IDs. Purging prints how many Pomodoros it
+removed. Only deleted Pomodoros are ever purged: a Pomodoro that is not deleted,
+or an ID that does not exist, is skipped. There is no confirmation prompt, and
+purging cannot be undone, so a purged Pomodoro can no longer be restored. Its ID
+can be used again. The MCP server cannot purge.
+
 To change when a recorded Pomodoro started or ended, pass its ID (shown in the
 `ID` column of `pomodoro list`) and at least one of `--start-time` or
 `--end-time`:

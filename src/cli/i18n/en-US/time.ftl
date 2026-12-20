@@ -18,6 +18,7 @@ cmd-pomodoro-start-about = Start a { $minutes }-minute Pomodoro and record it
 cmd-pomodoro-list-about = List recorded Pomodoros, most recent first
 cmd-pomodoro-delete-about = Delete a recorded Pomodoro
 cmd-pomodoro-restore-about = Restore a deleted Pomodoro
+cmd-pomodoro-purge-about = Permanently remove deleted Pomodoros (cannot be undone)
 cmd-pomodoro-update-about = Change the start or end time of a recorded Pomodoro
 cmd-pomodoro-add-about = Record a completed Pomodoro that was done outside Naked Time
 cmd-mcp-about = Run Naked Time as a Model Context Protocol (MCP) server
@@ -36,6 +37,8 @@ arg-time-placeholder = TIME
 arg-pomodoro-id-help = ID (UUID) of the Pomodoro to delete
 arg-pomodoro-id-placeholder = ID
 arg-restore-pomodoro-id-help = ID (UUID) of the deleted Pomodoro to restore
+arg-purge-pomodoro-id-help = ID (UUID) of a deleted Pomodoro to purge; purges all deleted Pomodoros if omitted
+arg-purge-before-help = Only purge Pomodoros deleted before this time; a date alone means the start of that day
 arg-update-pomodoro-id-help = ID (UUID) of the Pomodoro to update
 arg-update-start-time-help = New start time (YYYY-MM-DDTHH:MM[:SS] or RFC 3339)
 arg-update-end-time-help = New end time (YYYY-MM-DDTHH:MM[:SS] or RFC 3339)
@@ -65,6 +68,11 @@ pomodoro-list-header-start = Start
 pomodoro-list-header-end = End
 pomodoro-list-header-status = Status
 pomodoro-list-header-deleted = Deleted
+pomodoro-purge-none = No deleted Pomodoros to purge.
+pomodoro-purge-summary = { $count ->
+    [one] Purged { $count } deleted Pomodoro.
+   *[other] Purged { $count } deleted Pomodoros.
+}
 pomodoro-status-completed = Completed
 pomodoro-status-incomplete = Incomplete
 

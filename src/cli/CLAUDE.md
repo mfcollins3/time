@@ -101,7 +101,9 @@ or reorder an existing entry; append a new one and extend the migration tests.
 * `end_time` is `NULL` for a Pomodoro that was cancelled or interrupted.
 * `public_id` is a UUIDv7 and is the ID shown to and entered by users.
 * Deleting is soft: `deleted_at` is set and every query that reads Pomodoros must
-  filter on `deleted_at IS NULL`. Deleted rows keep their `public_id`.
+  filter on `deleted_at IS NULL`. Deleted rows keep their `public_id` until
+  `pomodoro purge` removes them permanently (CLI only; the MCP server has no
+  purge tool).
 
 See `docs/adrs/draft-record-pomodoros-in-sqlite.md`.
 
@@ -131,7 +133,7 @@ cli/                        Directory containing the Naked Time command line pro
 |   |-- commands/
 |   |   |-- mcp.rs          The mcp stdio and http commands and port selection
 |   |   |-- mod.rs          Declares the command modules
-|   |   |-- pomodoro.rs     The pomodoro start, list, add, update, delete, and restore commands
+|   |   |-- pomodoro.rs     The pomodoro start, list, add, update, delete, restore, and purge commands
 |   |-- mcp/
 |   |   |-- mod.rs          The MCP server type and its server info
 |   |   |-- tools.rs        The five MCP tools (list, get, add, update, delete)

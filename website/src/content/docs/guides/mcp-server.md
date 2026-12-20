@@ -113,5 +113,6 @@ Deleting hides a Pomodoro rather than erasing it. A deleted Pomodoro no longer
 appears in `naked-time pomodoro list`, the assistant's list, or anywhere else,
 and its ID cannot be used again. Its record stays in your database. The same is
 true when you use `naked-time pomodoro delete`. You can bring a deleted Pomodoro
-back with `naked-time pomodoro restore`; the assistant cannot restore one, and
-Naked Time cannot yet permanently remove deleted Pomodoros.
+back with `naked-time pomodoro restore`. The assistant can neither restore a
+deleted Pomodoro nor permanently remove one; only you can, from the command line
+with `naked-time pomodoro purge`.

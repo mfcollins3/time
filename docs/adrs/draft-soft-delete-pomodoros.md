@@ -51,7 +51,10 @@ apart.
 * Deleted rows keep their `public_id`, so an ID cannot be added again. Reusing
   an ID would otherwise bring a deleted Pomodoro's identity back as a different
   record.
-* Purging deleted Pomodoros is out of scope and will be a separate feature.
+* Purging deleted Pomodoros is out of scope for this decision. It is the CLI-only
+  `pomodoro purge` command, which permanently removes deleted rows (all of them,
+  specific IDs, or those deleted before a time). Once a row is purged, its ID can
+  be added again. The MCP server cannot purge.
   There is no way to restore one yet.
 
 ### Consequences
