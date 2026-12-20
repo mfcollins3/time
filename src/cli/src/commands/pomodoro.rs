@@ -96,6 +96,23 @@ pub fn delete(args: DeleteArgs) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+#[derive(Args)]
+pub struct RestoreArgs {
+    /// ID of the deleted Pomodoro to restore.
+    #[arg(value_parser = parse_pomodoro_id)]
+    pub id: Uuid,
+}
+
+/// Restores a deleted Pomodoro. Fails if there is no deleted Pomodoro with the
+/// ID.
+pub fn restore(args: RestoreArgs) -> Result<(), Box<dyn Error>> {
+    if db::Database::open_default()?.restore_pomodoro(&args.id)? {
+        Ok(())
+    } else {
+        Err(fl!("error-pomodoro-not-deleted", value = args.id.to_string()).into())
+    }
+}
+
 /// How the user answered the confirmation prompt.
 #[derive(Debug, PartialEq)]
 enum Answer {

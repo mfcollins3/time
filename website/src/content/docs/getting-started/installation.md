@@ -102,6 +102,15 @@ This lists only deleted Pomodoros, newest first, and adds a `Deleted` column wit
 when each was deleted (`deleted_at` in CSV and JSON output, in UTC). It works with
 `--format`, `--limit`, `--start-time`, and `--end-time`.
 
+To undo a deletion, pass the ID of a deleted Pomodoro to `pomodoro restore`:
+
+```sh
+naked-time pomodoro restore 0198f2a4-7b3c-7d5e-9a1b-2c3d4e5f6a7b
+```
+
+The Pomodoro appears in `pomodoro list` again. Restoring an ID that does not
+exist, or that is not deleted, is an error.
+
 To change when a recorded Pomodoro started or ended, pass its ID (shown in the
 `ID` column of `pomodoro list`) and at least one of `--start-time` or
 `--end-time`:

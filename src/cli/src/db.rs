@@ -329,6 +329,18 @@ impl Database {
         Ok(deleted > 0)
     }
 
+    /// Restores the soft deleted Pomodoro with the public ID `public_id` by
+    /// clearing its deletion time. Returns whether a Pomodoro was restored; an
+    /// unknown or not deleted ID is not an error.
+    pub fn restore_pomodoro(&self, public_id: &Uuid) -> rusqlite::Result<bool> {
+        let restored = self.conn.execute(
+            "UPDATE pomodoros SET deleted_at = NULL
+             WHERE public_id = ?1 AND deleted_at IS NOT NULL",
+            [public_id.to_string()],
+        )?;
+        Ok(restored > 0)
+    }
+
     /// Changes the start and/or end time of the Pomodoro with the public ID
     /// `public_id`. A time left as `None` keeps its stored value. Nothing is
     /// changed if the Pomodoro does not exist or the resulting start time is not
@@ -503,6 +515,49 @@ mod tests {
                 .unwrap(),
             UpdateOutcome::NotFound
         );
+    }
+
+    #[test]
+    fn restore_pomodoro_brings_back_only_the_match() {
+        let db = memory();
+        let a = db.start_pomodoro().unwrap();
+        let b = db.start_pomodoro().unwrap();
+        let (pa, pb) = (public_id(&db, a), public_id(&db, b));
+        db.delete_pomodoro(&pa).unwrap();
+        db.delete_pomodoro(&pb).unwrap();
+
+        assert!(db.restore_pomodoro(&pa).unwrap());
+        assert_eq!(deleted_at(&db, a), None);
+        assert!(deleted_at(&db, b).is_some());
+
+        // The restored row is visible and editable again.
+        assert!(db.get_pomodoro(&pa).unwrap().is_some());
+        assert_eq!(db.get_pomodoro(&pb).unwrap(), None);
+        assert_eq!(
+            db.update_pomodoro(&pa, Some(ts("2026-12-01T09:00:00Z")), None)
+                .unwrap(),
+            UpdateOutcome::Updated
+        );
+    }
+
+    #[test]
+    fn restore_pomodoro_of_a_live_or_unknown_id_returns_false() {
+        let db = memory();
+        let a = db.start_pomodoro().unwrap();
+        assert!(!db.restore_pomodoro(&public_id(&db, a)).unwrap());
+        assert!(!db.restore_pomodoro(&Uuid::now_v7()).unwrap());
+        assert_eq!(deleted_at(&db, a), None);
+    }
+
+    #[test]
+    fn a_pomodoro_can_be_deleted_again_after_being_restored() {
+        let db = memory();
+        let a = db.start_pomodoro().unwrap();
+        let pid = public_id(&db, a);
+        assert!(db.delete_pomodoro(&pid).unwrap());
+        assert!(db.restore_pomodoro(&pid).unwrap());
+        assert!(db.delete_pomodoro(&pid).unwrap());
+        assert!(deleted_at(&db, a).is_some());
     }
 
     #[test]
