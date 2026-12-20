@@ -92,10 +92,12 @@ case "$(uname -m)" in
   *) host_arch="$(uname -m)" ;;
 esac
 target_arch="${target%%-*}"
-if [ "$host_arch" != "$target_arch" ]; then
-  host_os="$host_os/$host_arch"
+if [ "$host_arch" = "$target_arch" ]; then
+  runnable="$os"
+else
+  runnable=""
 fi
-case "$host_os:$os" in
+case "$host_os:$runnable" in
   Darwin:darwin | Linux:linux | MINGW*:win32 | MSYS*:win32 | CYGWIN*:win32)
     home="$(mktemp -d)"
     request='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"package-mcpb","version":"0"}}}
