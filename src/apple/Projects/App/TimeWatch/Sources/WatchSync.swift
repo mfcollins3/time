@@ -61,7 +61,12 @@ final class WatchSync: NSObject, WCSessionDelegate {
                 WCSession.default.transferUserInfo(PomodoroTransfer(pomodoro).userInfo)
                 sent += 1
             }
-            Self.logger.info("Flushed the outbox: queued \(sent, privacy: .public), already waiting \(queued.count, privacy: .public)")
+            Self.logger.info(
+                """
+                Flushed the outbox: queued \(sent, privacy: .public), \
+                already waiting \(queued.count, privacy: .public)
+                """
+            )
         } catch {
             print("Error sending Pomodoros to the iPhone: \(error)")
         }
@@ -76,7 +81,12 @@ final class WatchSync: NSObject, WCSessionDelegate {
     ) {
         let running = (session.receivedApplicationContext[PomodoroTransfer.runningKey]
             as? [String: Any]).flatMap(PomodoroTransfer.init(userInfo:))
-        Self.logger.info("Session activated: state \(activationState.rawValue, privacy: .public), error: \(String(describing: error), privacy: .public)")
+        Self.logger.info(
+            """
+            Session activated: state \(activationState.rawValue, privacy: .public), \
+            error: \(String(describing: error), privacy: .public)
+            """
+        )
         Task { @MainActor in
             phoneRunning = running
             flushOutbox()
