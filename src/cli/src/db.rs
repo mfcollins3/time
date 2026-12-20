@@ -217,13 +217,14 @@ impl Database {
     pub fn begin_pomodoro(&self) -> rusqlite::Result<Pomodoro> {
         let id = self.start_pomodoro()?;
         self.conn.query_row(
-            "SELECT public_id, start_time, end_time FROM pomodoros WHERE id = ?1",
+            "SELECT public_id, start_time, end_time, deleted_at FROM pomodoros WHERE id = ?1",
             [id],
             |r| {
                 Ok(Pomodoro {
                     public_id: r.get(0)?,
                     start_time: r.get(1)?,
                     end_time: r.get(2)?,
+                    deleted_at: r.get(3)?,
                 })
             },
         )
