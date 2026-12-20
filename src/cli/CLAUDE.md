@@ -1,0 +1,139 @@
+# Naked Time CLI
+
+The `cli` subdirectory contains the source code for the Naked Time command line
+program, `naked-time`. It is a Rust 2024 crate (named `time`, minimum Rust
+version 1.87) that runs Pomodoros and records them in a local SQLite database.
+
+The CLI is released by release-please as the `cli` component (tags
+`cli/vX.Y.Z`). release-please owns `version` in `Cargo.toml` and
+`CHANGELOG.md`; do not edit them by hand. Use Conventional Commits scoped to
+the CLI, e.g. `feat(cli): add pomodoro stats`.
+
+## Building and testing
+
+Run these from `src/cli`. CI (`.github/workflows/ci.yml`) runs the first three
+on every pull request that touches `src/cli`, and all of them must pass before
+committing:
+
+```bash
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+```
+
+To build and run the program:
+
+```bash
+cargo build --release --locked
+cargo run -- pomodoro list
+```
+
+CI builds with `--locked`, so commit `Cargo.lock` with any dependency change.
+On Linux, building requires the ALSA development libraries and pkg-config (`libasound2-dev pkg-config`)
+for alarm playback.
+
+Running the program uses the real database at `$HOME/.naked-time/data.db` (the
+user profile directory on Windows). Tests must never call
+`Database::open_default()`; open an in-memory database with
+`Database::open(Path::new(":memory:"))` or a unique file under
+`std::env::temp_dir()`, as the tests in `src/db.rs` do.
+
+## Adding or changing a command
+
+Commands are defined with clap's derive API, but all help text is applied
+afterwards from Project Fluent by `localize()` in `src/main.rs`. Clap doc
+comments are not used for help text. To add a command:
+
+1. Add a variant to `PomodoroCommand` in `src/main.rs`, or a new group to
+   `Command`, and define its `Args` struct in `src/commands/<group>.rs`.
+2. Implement the command as a `pub fn <name>(args) -> Result<(), Box<dyn Error>>`
+   in `src/commands/<group>.rs` and add the dispatch arm in `main()`. A new
+   module needs the standard license header and a `pub mod` line in
+   `src/commands/mod.rs`.
+3. In `localize()`, add an `about` arm for the command name and a `mut_arg`
+   call for each argument that sets its `help` and `value_name`.
+4. Add the message IDs to `i18n/en-US/time.ftl` under the matching `##`
+   section. Follow the existing naming: `cmd-<group>-<name>-about`,
+   `arg-<name>-help`, `arg-<name>-placeholder`, `error-...`. Look messages up
+   with `fl!("id")` or `fl!("id", name = value)`; IDs and arguments are
+   checked at compile time against the en-US file.
+5. Write tests first (see the root `CLAUDE.md`):
+   * In `src/main.rs`, add `<name>_help_is_localized` (using the `help()`
+     helper) and `<name>_arguments_parse_and_validate` (using
+     `localized_command().try_get_matches_from(...)`), following the existing
+     tests.
+   * Test the command's behavior and its database operations next to the code
+     in `src/commands/` and `src/db.rs`.
+6. Document the command in a page under `website/src/content/docs/guides/`,
+   following `website/CLAUDE.md`. Usage for the existing commands is in
+   `getting-started/installation.md`; update it there when they change.
+
+Commands that print records support `--format table|csv|json` (comfy-table,
+csv, and serde_json). New commands that print records should do the same. See
+`docs/adrs/draft-list-pomodoros-output-formats.md`.
+
+## Localization
+
+No user-facing text may be hard-coded, including error messages and table
+headers. Everything goes through `fl!` and `i18n/<language>/time.ftl`. The
+fallback language is `en-US` (`i18n.toml`); the `.ftl` files are embedded in
+the binary with `rust-embed`. To add a language, create
+`i18n/<language-tag>/time.ftl`.
+
+Two environment variables help with testing:
+
+```bash
+NAKED_TIME_PSEUDO=1 cargo run -- --help    # pseudo-localize; hard-coded text stands out
+NAKED_TIME_LANG=fr-FR cargo run -- --help  # force a language instead of the OS setting
+```
+
+See `docs/adrs/draft-localize-cli-with-fluent.md`.
+
+## Database
+
+The schema is managed by the `MIGRATIONS` list in `src/db.rs`. The number of
+applied migrations is stored in `PRAGMA user_version`, so never edit, remove,
+or reorder an existing entry; append a new one and extend the migration tests.
+
+* Times are stored as UTC ISO-8601 text with millisecond precision (e.g.
+  `2026-11-21T14:03:07.123Z`), so text comparison is chronological. Convert
+  `jiff::Timestamp` values with the helpers in `src/db.rs`.
+* `end_time` is `NULL` for a Pomodoro that was cancelled or interrupted.
+* `public_id` is a UUIDv7 and is the ID shown to and entered by users.
+
+See `docs/adrs/draft-record-pomodoros-in-sqlite.md`.
+
+## Release and packaging
+
+A release runs `.github/workflows/build.yml`, which builds for Windows (x64,
+ARM64), macOS (Apple silicon), and Linux (x64, ARM64); signs and notarizes the
+macOS binary and installer; signs the Windows binaries; builds `.deb` and
+`.rpm` packages from `[package.metadata.deb]` and
+`[package.metadata.generate-rpm]` in `Cargo.toml`; and updates the Homebrew
+formula (`scripts/update-homebrew-formula.sh`, `packaging/homebrew`).
+
+Runtime assets should be embedded in the binary (`include_bytes!` or
+`rust-embed`), like `assets/alarm.mp3`. If a file must ship alongside the
+binary, also add it to the package metadata and the packaging steps.
+
+## Directory layout
+
+```plain
+cli/                        Directory containing the Naked Time command line program
+|-- assets/
+|   |-- alarm.mp3           Alarm played when a Pomodoro completes (embedded in the binary)
+|-- i18n/
+|   |-- en-US/
+|   |   |-- time.ftl        en-US Fluent messages; the fallback for all languages
+|-- src/
+|   |-- commands/
+|   |   |-- mod.rs          Declares the command modules
+|   |   |-- pomodoro.rs     The pomodoro start, list, add, update, and delete commands
+|   |-- db.rs               SQLite database, schema migrations, and Pomodoro queries
+|   |-- i18n.rs             Fluent loader, language selection, and the fl! macro
+|   |-- main.rs             clap command definition, localization of help text, and dispatch
+|-- Cargo.toml              Crate manifest, including .deb and .rpm packaging metadata
+|-- Cargo.lock              Locked dependency versions (CI builds with --locked)
+|-- CHANGELOG.md            Release notes maintained by release-please
+|-- i18n.toml               i18n-embed configuration (fallback language and assets directory)
+```

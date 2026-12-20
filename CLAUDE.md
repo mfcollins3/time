@@ -40,3 +40,19 @@ included in the `.gitattributes` file.
 Any significant architectural decision records should be captured as an
 Architectural Decision Record using the `software-architecture:adr` skill. ADRs
 should be located in the `docs/adrs` subdirectory.
+
+## Test-driven development
+
+Use test-driven development techniques when writing source code. Create unit
+tests for all source code written when possible. Do not write code that cannot
+be unit tested, such as error conditions. Unit tests should cover all possible
+cases and outcomes, including testing panics. Collaborate with the human
+developer if there is code that is difficult to test.
+
+## Product documentation
+
+Product documentation is stored in the `website` subdirectory. The website is
+an [Astro](https://astro.build) website using the
+[Starlight](https://astro.build/themes/details/starlight/) theme. The
+documentation should be updated when adding, changing, or removing features or
+functionality in the products.
