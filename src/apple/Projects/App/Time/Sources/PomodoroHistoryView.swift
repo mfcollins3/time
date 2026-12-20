@@ -13,6 +13,7 @@ struct PomodoroHistoryView: View {
     private static let logger = Logger(subsystem: "software.naked.time", category: "History")
 
     @Environment(\.modelContext) private var modelContext
+    @Environment(AppNavigator.self) private var navigator
     @Query(PomodoroStore.historyDescriptor) private var pomodoros: [Pomodoro]
 
     /// The Pomodoro the user asked to delete, awaiting confirmation.
@@ -81,7 +82,21 @@ struct PomodoroHistoryView: View {
         .sheet(item: $editingPomodoro) { pomodoro in
             EditPomodoroView(pomodoro: pomodoro)
         }
+        .task(id: navigator.pendingEditID) {
+            openQueuedPomodoro()
+        }
         .analyticsScreen(name: "History", class: "PomodoroHistoryView")
+    }
+
+    /// Opens the Pomodoro that Siri or Spotlight asked for, once it is listed.
+    private func openQueuedPomodoro() {
+        guard let id = navigator.pendingEditID else { return }
+
+        if let pomodoro = pomodoros.first(where: { $0.publicID == id }) {
+            editingPomodoro = pomodoro
+        }
+        // A Pomodoro that is gone (deleted since it was indexed) is dropped too.
+        _ = navigator.takePendingEdit()
     }
 
     /// Whether the confirmation for deleting `pomodoro` is showing.

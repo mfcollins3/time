@@ -10,6 +10,7 @@ import TimeShare
 
 struct MainView: View {
     @Environment(PomodoroTimer.self) private var timer
+    @Environment(AppNavigator.self) private var navigator
     @Environment(\.openURL) private var openURL
 
     @State private var showingSettings = false
@@ -24,13 +25,13 @@ struct MainView: View {
     private var isRunning: Bool { timer.running != nil }
 
     var body: some View {
-        NavigationStack {
+        @Bindable var navigator = navigator
+
+        NavigationStack(path: $navigator.path) {
             content
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
-                        NavigationLink {
-                            PomodoroHistoryView()
-                        } label: {
+                        NavigationLink(value: AppNavigator.Route.history) {
                             Image(systemName: "clock.arrow.circlepath")
                         }
                         .accessibilityLabel(Text("history_title"))
@@ -42,6 +43,12 @@ struct MainView: View {
                             Image(systemName: "gearshape")
                         }
                         .accessibilityLabel(Text("settings_title"))
+                    }
+                }
+                .navigationDestination(for: AppNavigator.Route.self) { route in
+                    switch route {
+                    case .history:
+                        PomodoroHistoryView()
                     }
                 }
                 .sheet(isPresented: $showingSettings) {
@@ -245,5 +252,6 @@ private struct PomodoroGauge: View {
     let container = try! ModelContainer.pomodoros(inMemory: true)
     MainView()
         .environment(PomodoroTimer(container: container))
+        .environment(AppNavigator())
         .modelContainer(container)
 }

@@ -30,6 +30,24 @@ Shortcuts app, where it is available as an action.
 While a Pomodoro is running, ask Siri to "Cancel the timer in Naked Time". The
 Pomodoro is recorded as cancelled in your history.
 
+## Find your Pomodoros
+
+Naked Time adds every finished Pomodoro, completed or cancelled, to Spotlight,
+so you can ask about your history:
+
+* "Show the Pomodoros I completed today in Naked Time"
+* "What Pomodoro did I do at 2 PM in Naked Time?"
+
+Search Spotlight for "Pomodoro" to see your sessions with the day and times
+they ran. Tapping one opens it in the history, where you can change its times.
+
+In the Shortcuts app, use **Find Pomodoro Sessions** to filter by start time,
+end time, or outcome (completed or cancelled), and to sort the results. For
+example, find the sessions that started today and were completed.
+
+A Pomodoro that is still running is not listed until it finishes. Pomodoros you
+delete are removed from Spotlight.
+
 ## Alarms
 
 The first time you start a Pomodoro, iOS asks whether Naked Time may set

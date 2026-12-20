@@ -8,11 +8,13 @@ import TimeShare
 struct MainScene: Scene {
     let container: ModelContainer
     let timer: PomodoroTimer
+    let navigator: AppNavigator
 
     var body: some Scene {
         WindowGroup {
             MainView()
                 .environment(timer)
+                .environment(navigator)
         }
         .modelContainer(container)
     }
