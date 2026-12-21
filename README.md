@@ -4,6 +4,7 @@
 1. [Installing](#installing)
 1. [Project layout](#project-layout)
 1. [Getting started](#getting-started)
+1. [Contributing](#contributing)
 1. [License](#license)
 
 ## About Naked Time
@@ -75,11 +76,18 @@ Full documentation is available at <https://mfcollins3.github.io/time/>.
 |-- .claude/                        Claude code settings and customizations
 |   |-- settings.json               Custom settings for Claude Code when working with the Naked Time project
 |-- .github/                        GitHub-specific customizations and GitHub Actions workflows
+|   |-- ISSUE_TEMPLATE/             Forms for new GitHub issues
+|   |   |-- bug_report.yml          Bug report form
+|   |   |-- config.yml              Turns off blank issues and links to GitHub Discussions
 |   |-- workflows/                  GitHub Actions workflows
 |   |   |-- build.yml               Reusable workflow that builds and packages Naked Time for all supported platforms
 |   |   |-- ci.yml                  Runs formatting, lint, and build checks for pull requests and pushes to main
+|   |   |-- ios-build.yml           Reusable workflow that builds, tests, and delivers the iOS app to TestFlight
+|   |   |-- ios.yml                 Builds and tests the iOS app, and delivers TestFlight builds from main
 |   |   |-- docs.yml                Builds the documentation website and publishes it to GitHub Pages
 |   |   |-- release-please.yml      GitHub Actions workflow for managing releases using release-please
+|   |-- CONTRIBUTING.md             Guidelines for reporting bugs and contributing fixes
+|   |-- pull_request_template.md    Template for new pull requests
 |-- .vscode/                        Settings and customizations for Visual Studio Code
 |   |-- settings.json               Custom settings for the Naked Time workspace in Visual Studio Code
 |-- docs/                           Project documentation
@@ -245,6 +253,14 @@ The language is chosen from the operating system settings. Set `NAKED_TIME_LANG`
 pseudo-localize all text, which makes any string that is still hard-coded in
 English stand out. Error messages produced by clap when it cannot parse the
 command line are not localized yet.
+
+## Contributing
+
+Bug fixes and documentation corrections are welcome. Because of the licensing
+terms, I can't accept new features; please suggest them in
+[GitHub Discussions](https://github.com/mfcollins3/time/discussions) instead.
+Read the [contribution guidelines](.github/CONTRIBUTING.md) before you open an
+issue or a pull request.
 
 ## License
 
