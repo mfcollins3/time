@@ -30,7 +30,9 @@ scripts, and how can users narrow the results?
 * `naked-time pomodoro list` prints Pomodoros most recent first
   (`ORDER BY start_time DESC, id DESC`), backed by an index on `start_time`
   (migration 2).
-* `--format table|csv|json` selects the output; the default is `table`.
+* `--format table|csv|json` selects the output; the default is `table`. Other
+  commands that print Pomodoros, such as `pomodoro add` and `pomodoro start`,
+  take the same option.
 * The table is localized (headers and status) and shows local times. CSV and
   JSON are deliberately unlocalized and keep the stored UTC timestamps, with
   the fields `id`, `start_time`, `end_time` (empty or `null` when absent) and

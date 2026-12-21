@@ -15,7 +15,7 @@ use clap::{
 
 use crate::commands::mcp::HttpArgs;
 use crate::commands::pomodoro::{
-    AddArgs, DeleteArgs, ListArgs, POMODORO_SECONDS, PurgeArgs, RestoreArgs, UpdateArgs,
+    AddArgs, DeleteArgs, ListArgs, POMODORO_SECONDS, PurgeArgs, RestoreArgs, StartArgs, UpdateArgs,
 };
 use crate::i18n::fl;
 
@@ -44,7 +44,7 @@ enum McpCommand {
 
 #[derive(Subcommand)]
 enum PomodoroCommand {
-    Start,
+    Start(StartArgs),
     List(ListArgs),
     Delete(DeleteArgs),
     Restore(RestoreArgs),
@@ -107,6 +107,12 @@ fn localize(cmd: ClapCommand, root: bool) -> ClapCommand {
         );
     if let Some(about) = about {
         cmd = cmd.about(about);
+    }
+    if cmd.get_name() == "start" {
+        cmd = cmd.mut_arg("format", |a| {
+            a.help(fl!("arg-format-help"))
+                .value_name(fl!("arg-format-placeholder"))
+        });
     }
     if cmd.get_name() == "list" {
         cmd = cmd
@@ -217,7 +223,7 @@ fn main() -> ExitCode {
     let matches = localized_command().get_matches();
     let cli = Cli::from_arg_matches(&matches).unwrap_or_else(|e| e.exit());
     let result = match cli.command {
-        Command::Pomodoro(PomodoroCommand::Start) => commands::pomodoro::start(),
+        Command::Pomodoro(PomodoroCommand::Start(args)) => commands::pomodoro::start(args),
         Command::Pomodoro(PomodoroCommand::List(args)) => commands::pomodoro::list(args),
         Command::Pomodoro(PomodoroCommand::Delete(args)) => commands::pomodoro::delete(args),
         Command::Pomodoro(PomodoroCommand::Restore(args)) => commands::pomodoro::restore(args),
@@ -272,7 +278,21 @@ mod tests {
             text.contains("Start a 25-minute Pomodoro and record it"),
             "{text}"
         );
+        assert!(text.contains("--format <FORMAT>"), "{text}");
         assert!(text.contains("Print help"), "{text}");
+    }
+
+    #[test]
+    fn start_arguments_parse_and_validate() {
+        let parse = |args: &[&str]| {
+            let command = ["naked-time", "pomodoro", "start"];
+            localized_command().try_get_matches_from(command.iter().chain(args))
+        };
+        assert!(parse(&[]).is_ok());
+        assert!(parse(&["--format", "json"]).is_ok());
+        assert!(parse(&["-f", "csv"]).is_ok());
+        assert!(parse(&["--format", "xml"]).is_err());
+        assert!(parse(&["json"]).is_err());
     }
 
     #[test]

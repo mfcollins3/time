@@ -216,6 +216,13 @@ impl Database {
     /// Records a new Pomodoro starting now and returns it.
     pub fn begin_pomodoro(&self) -> rusqlite::Result<Pomodoro> {
         let id = self.start_pomodoro()?;
+        self.get_pomodoro_by_row_id(id)
+    }
+
+    /// Returns the Pomodoro with the row id returned by
+    /// [`Database::start_pomodoro`], whether or not it has been deleted, so a
+    /// running Pomodoro can still be reported if it was deleted meanwhile.
+    pub fn get_pomodoro_by_row_id(&self, id: i64) -> rusqlite::Result<Pomodoro> {
         self.conn.query_row(
             "SELECT public_id, start_time, end_time, deleted_at FROM pomodoros WHERE id = ?1",
             [id],
@@ -709,6 +716,23 @@ mod tests {
         let end = end.expect("end_time should be set");
         assert!(is_timestamp(&end), "bad timestamp: {end}");
         assert!(end >= start);
+    }
+
+    #[test]
+    fn get_pomodoro_by_row_id_returns_the_recorded_pomodoro() {
+        let db = memory();
+        let id = db.start_pomodoro().unwrap();
+        let started = db.get_pomodoro_by_row_id(id).unwrap();
+        assert_eq!(started.public_id, row(&db, id).0);
+        assert_eq!(started.end_time, None);
+        assert_eq!(started.deleted_at, None);
+        db.complete_pomodoro(id).unwrap();
+        assert!(db.get_pomodoro_by_row_id(id).unwrap().is_completed());
+    }
+
+    #[test]
+    fn get_pomodoro_by_row_id_fails_for_an_unknown_row() {
+        assert!(memory().get_pomodoro_by_row_id(1).is_err());
     }
 
     fn public_id(db: &Database, id: i64) -> Uuid {
