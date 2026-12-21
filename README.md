@@ -120,7 +120,8 @@ Full documentation is available at <https://mfcollins3.github.io/time/>.
 ## Getting started
 
 This section has instructions on how to clone the repository and build and run
-the Naked Time application.
+the Naked Time application. For the iPhone, iPad, and Apple Watch apps, see the
+[Apple applications README](src/apple/README.md).
 
 ### Prerequisites
 
