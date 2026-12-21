@@ -117,9 +117,12 @@ base64 -i GoogleService-Info.plist | gh secret set GOOGLE_SERVICE_INFO_PLIST
 
 ## CI/CD and TestFlight
 
-* `.github/workflows/ios.yml` builds and runs the unit tests for pull requests
-  that touch `src/apple`. Merges to `main` also upload a build to the
-  `Internal` TestFlight group.
+* `.github/workflows/ios.yml` builds the app and its unit tests for pull
+  requests that touch `src/apple`, and runs the `TimeShare` package tests.
+  The app's unit tests are not run in CI until the `xcode-27` image has the
+  iOS 27.3 simulator runtime (the app targets 27.3); run them locally from
+  `Time.xcworkspace`. Merges to `main` also upload a build to the `Internal`
+  TestFlight group.
 * A release-please `ios/vX.Y.Z` release uploads a build to `Internal` and
   `Early Adopters` (external) and submits it for Beta App Review, with the
   release notes as "What to Test" (`release-please.yml`).
