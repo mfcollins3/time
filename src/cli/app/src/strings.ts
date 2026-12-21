@@ -13,6 +13,9 @@ export interface Strings {
   errorFinish: string;
   alarmBlocked: string;
   timeRemaining: string;
+  enableSound: string;
+  soundEnabled: string;
+  alreadyRunning: string;
 }
 
 /** English text used when the server injects nothing (tests and `vite dev`). */
@@ -27,6 +30,9 @@ export const DEFAULT_STRINGS: Strings = {
   errorFinish: "The Pomodoro could not be recorded as complete.",
   alarmBlocked: "The alarm could not be played here.",
   timeRemaining: "Time remaining",
+  enableSound: "Enable sound",
+  soundEnabled: "Sound is on.",
+  alreadyRunning: "A Pomodoro is already running.",
 };
 
 /** Reads the JSON the server wrote into the page, over the defaults. */

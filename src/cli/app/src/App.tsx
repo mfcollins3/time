@@ -3,9 +3,10 @@
 
 import type { McpUiHostContext } from "@modelcontextprotocol/ext-apps";
 import { useApp, useHostStyles, useViewState } from "@modelcontextprotocol/ext-apps/react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import alarmUrl from "../../assets/alarm.mp3?inline";
-import { EMPTY_SAVED, PomodoroTimer, type Saved } from "./PomodoroTimer";
+import { startRequest, startTool } from "./assistant";
+import { EMPTY_SAVED, PomodoroTimer, type Saved, type TimerHandle } from "./PomodoroTimer";
 import { loadStrings } from "./strings";
 
 /** A `?duration=SECONDS` override, honored only by the dev server. */
@@ -19,10 +20,28 @@ export function App() {
   const strings = useMemo(() => loadStrings(), []);
   const [hostContext, setHostContext] = useState<McpUiHostContext | undefined>();
 
+  const [request, setRequest] = useState<number | undefined>();
+  const timer = useRef<TimerHandle>(null);
+
   const { app, error } = useApp({
     appInfo: { name: "Naked Time Pomodoro Timer", version: "1.0.0" },
-    capabilities: {},
+    capabilities: { tools: { listChanged: true } },
     onAppCreated: (created) => {
+      // Registered before connecting, so that no notification is missed.
+      created.ontoolresult = (result) => {
+        const stamp = startRequest(result, Date.now());
+        if (stamp !== undefined) setRequest(stamp);
+      };
+      // The SDK also offers this to WebMCP agents through document.modelContext.
+      created.registerTool(
+        "start_pomodoro",
+        {
+          title: "Start Pomodoro",
+          description: "Start the 25 minute countdown in this Pomodoro timer now.",
+          annotations: { readOnlyHint: false },
+        },
+        () => startTool(timer.current, strings),
+      );
       created.onhostcontextchanged = (ctx) => setHostContext((prev) => ({ ...prev, ...ctx }));
     },
   });
@@ -69,6 +88,8 @@ export function App() {
   return (
     <div style={style}>
       <PomodoroTimer
+        ref={timer}
+        startRequest={request}
         begin={begin}
         finish={finish}
         saved={saved}

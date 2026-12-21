@@ -170,10 +170,7 @@ async fn the_server_advertises_eight_annotated_tools() {
         assert!(a.read_only_hint.is_some(), "{} read_only", tool.name);
         assert!(a.destructive_hint.is_some(), "{} destructive", tool.name);
         assert!(tool.description.is_some(), "{} description", tool.name);
-        let reads = matches!(
-            tool.name.as_ref(),
-            "list_pomodoros" | "get_pomodoro" | "show_pomodoro_timer"
-        );
+        let reads = matches!(tool.name.as_ref(), "list_pomodoros" | "get_pomodoro");
         assert_eq!(a.read_only_hint, Some(reads), "{}", tool.name);
         let destroys = tool.name == "delete_pomodoro";
         assert_eq!(a.destructive_hint, Some(destroys), "{}", tool.name);
@@ -260,6 +257,9 @@ async fn the_timer_view_carries_localized_strings_in_place_of_the_placeholder() 
         "errorFinish",
         "alarmBlocked",
         "timeRemaining",
+        "enableSound",
+        "soundEnabled",
+        "alreadyRunning",
     ] {
         let text = strings[key].as_str().unwrap_or_default();
         assert!(!text.is_empty(), "missing string {key}: {strings}");
@@ -297,6 +297,91 @@ async fn showing_the_timer_gives_text_for_clients_without_apps() {
         .unwrap()
         .to_string();
     assert!(text.contains("Start"), "{text}");
+}
+
+#[tokio::test]
+async fn the_timer_tool_takes_an_optional_start_flag() {
+    let h = harness(None).await;
+    let tools = h.client.list_all_tools().await.unwrap();
+    let show = tools
+        .iter()
+        .find(|t| t.name == "show_pomodoro_timer")
+        .unwrap();
+    let schema = serde_json::to_value(&show.input_schema).unwrap();
+    assert!(schema["properties"]["start"].is_object(), "{schema}");
+    assert!(
+        !schema["required"]
+            .as_array()
+            .is_some_and(|r| r.iter().any(|v| v == "start")),
+        "{schema}"
+    );
+}
+
+#[tokio::test]
+async fn asking_to_start_tells_the_view_but_the_server_records_nothing() {
+    let h = harness(None).await;
+    let shown = h.ok("show_pomodoro_timer", json!({ "start": true })).await;
+    assert_eq!(shown["start"], true);
+    assert_eq!(shown["duration_seconds"], 1500);
+    let page = h.ok("list_pomodoros", json!({})).await;
+    assert!(page["pomodoros"].as_array().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn a_request_to_start_is_stamped_so_the_view_can_tell_a_replay() {
+    let h = harness(None).await;
+    let before = Timestamp::now().as_millisecond();
+    let shown = h.ok("show_pomodoro_timer", json!({ "start": true })).await;
+    let after = Timestamp::now().as_millisecond();
+    let stamp = shown["requested_at_ms"].as_i64().expect("a stamp");
+    assert!((before..=after).contains(&stamp), "{stamp}");
+    let waiting = h.ok("show_pomodoro_timer", json!({})).await;
+    assert_eq!(waiting["requested_at_ms"], Value::Null);
+}
+
+#[tokio::test]
+async fn the_timer_waits_for_a_click_unless_asked_to_start() {
+    let h = harness(None).await;
+    for args in [json!({}), json!({ "start": false })] {
+        let shown = h.ok("show_pomodoro_timer", args).await;
+        assert_eq!(shown["start"], false);
+    }
+    // A client may leave the arguments out altogether.
+    let result = h
+        .client
+        .call_tool(CallToolRequestParams::new("show_pomodoro_timer"))
+        .await
+        .unwrap();
+    assert_eq!(result.structured_content.unwrap()["start"], false);
+}
+
+#[tokio::test]
+async fn the_text_says_whether_the_timer_was_asked_to_start() {
+    let h = harness(None).await;
+    let text = |result: CallToolResult| {
+        serde_json::to_value(&result.content[0]).unwrap()["text"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+    let waiting = text(h.call("show_pomodoro_timer", json!({})).await);
+    let starting = text(
+        h.call("show_pomodoro_timer", json!({ "start": true }))
+            .await,
+    );
+    assert_ne!(waiting, starting);
+    assert!(starting.contains("starts"), "{starting}");
+}
+
+#[tokio::test]
+async fn the_instructions_tell_the_model_to_ask_the_timer_to_start() {
+    let h = harness(None).await;
+    let info = h.client.peer_info().expect("initialized");
+    let instructions = info.instructions.clone().expect("instructions");
+    assert!(
+        instructions.contains("show_pomodoro_timer with `start` set to true"),
+        "{instructions}"
+    );
 }
 
 #[tokio::test]

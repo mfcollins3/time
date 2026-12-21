@@ -60,6 +60,7 @@ mcp-delete-not-found = No Pomodoro with the ID { $id } exists, so nothing was de
 mcp-timer-title = Pomodoro timer
 mcp-timer-description = A countdown for a 25 minute Pomodoro. Click Start to begin; the Pomodoro is recorded in Naked Time and an alarm plays when it finishes.
 mcp-timer-shown = The Pomodoro timer is shown. Nothing is recorded until the user clicks Start, and the Pomodoro is recorded as complete when the 25 minutes are up.
+mcp-timer-started = The Pomodoro timer is shown and starts counting down by itself. The Pomodoro is recorded when the countdown starts and marked complete when the 25 minutes are up. If no timer appears, nothing was recorded.
 
 ## MCP App
 app-start = Start
@@ -72,6 +73,9 @@ app-error-begin = The Pomodoro could not be started.
 app-error-finish = The Pomodoro could not be recorded as complete.
 app-alarm-blocked = The alarm could not be played here.
 app-time-remaining = Time remaining
+app-enable-sound = Enable sound
+app-sound-enabled = Sound is on.
+app-already-running = A Pomodoro is already running.
 
 ## Pomodoro
 pomodoro-end-prompt = A Pomodoro is in progress. End it? (y/N)

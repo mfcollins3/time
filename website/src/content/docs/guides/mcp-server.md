@@ -152,8 +152,12 @@ it shows a timer in the conversation:
   middle.
 * The ring is green for most of the Pomodoro, turns yellow when 20% of the time
   is left, and turns red when 5% or less is left.
-* Nothing is recorded until you click **Start**. Then the Pomodoro is recorded
+* If you asked to start a Pomodoro, the assistant can start the countdown for
+  you. If you only asked to see the timer, it waits for you to click **Start**.
+  Nothing is recorded until the countdown starts. Then the Pomodoro is recorded
   in your database, just as `naked-time pomodoro start` does.
+* When the countdown started without a click, click **Enable sound** so that the
+  alarm can play.
 * When the time is up, the Pomodoro is recorded as completed and the same alarm
   sound plays as in the command line program. Click **Start another** to do
   another one.
@@ -168,9 +172,13 @@ If your assistant does not support MCP Apps, it cannot show the timer. Use
   recorded as incomplete, the same as ending `naked-time pomodoro start` early.
   If the assistant reopens the timer, it picks up a running Pomodoro where it
   left off.
+* **Starting depends on the assistant.** If the timer appears but does not
+  start, click **Start**. Assistants that support tools offered by MCP Apps, or
+  by [WebMCP](https://webmachinelearning.github.io/webmcp/), can also start a
+  timer that is already open, using its `start_pomodoro` tool.
 * **The alarm may be silent.** Assistants decide whether a timer may play
   sound. If the alarm cannot play, the timer says so and still records your
   Pomodoro.
 * **A Pomodoro has to last.** Naked Time only records a Pomodoro as completed
-  once about 25 minutes have passed since you clicked Start, so you cannot finish
+  once about 25 minutes have passed since the countdown started, so you cannot finish
   one early by asking the assistant to.
