@@ -14,7 +14,7 @@ help-flag-version = Print version
 
 ## Commands
 cmd-pomodoro-about = Work with Pomodoros
-cmd-pomodoro-start-about = Start a { $minutes }-minute Pomodoro and record it
+cmd-pomodoro-start-about = Start a Pomodoro and record it
 cmd-pomodoro-list-about = List recorded Pomodoros, most recent first
 cmd-pomodoro-delete-about = Delete a recorded Pomodoro
 cmd-pomodoro-restore-about = Restore a deleted Pomodoro
@@ -28,9 +28,11 @@ cmd-mcp-http-about = Serve MCP over HTTP
 ## Arguments
 arg-format-help = Output format: table, csv, or json (default: table)
 arg-format-placeholder = FORMAT
+arg-duration-help = How long the Pomodoro lasts, in minutes, from 1 to { $max } (default { $default })
 arg-limit-help = Show at most this many Pomodoros
 arg-deleted-help = Show only deleted Pomodoros
 arg-limit-placeholder = N
+arg-duration-placeholder = MINUTES
 arg-start-time-help = Only show Pomodoros started at or after this time (YYYY-MM-DD, YYYY-MM-DDTHH:MM[:SS], or RFC 3339)
 arg-end-time-help = Only show Pomodoros started before this time; a date alone includes that whole day
 arg-time-placeholder = TIME

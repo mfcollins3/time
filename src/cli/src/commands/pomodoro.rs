@@ -21,7 +21,9 @@ use uuid::Uuid;
 use crate::db::{self, AddOutcome, ListQuery, Pomodoro, PurgeFilter, UpdateOutcome};
 use crate::i18n::fl;
 
-pub(crate) const POMODORO_SECONDS: u64 = 25 * 60;
+pub(crate) const DEFAULT_POMODORO_MINUTES: u64 = 25;
+pub(crate) const MAX_POMODORO_MINUTES: u64 = 24 * 60;
+pub(crate) const POMODORO_SECONDS: u64 = DEFAULT_POMODORO_MINUTES * 60;
 const ALARM: &[u8] = include_bytes!("../../assets/alarm.mp3");
 
 /// Something the user did that the countdown needs to react to.
@@ -105,6 +107,15 @@ fn park_cursor(out: &mut impl Write, hidden: bool) -> io::Result<()> {
 
 #[derive(Args)]
 pub struct StartArgs {
+    /// Length of the Pomodoro in minutes.
+    #[arg(
+        short,
+        long,
+        value_parser = clap::value_parser!(u64).range(1..=MAX_POMODORO_MINUTES),
+        default_value_t = DEFAULT_POMODORO_MINUTES,
+        hide_default_value = true
+    )]
+    pub duration: u64,
     /// Output format.
     #[arg(
         short,
@@ -147,7 +158,7 @@ pub fn start(args: StartArgs) -> Result<(), Box<dyn Error>> {
         }
     });
 
-    let outcome = countdown(POMODORO_SECONDS, &rx)?;
+    let outcome = countdown(args.duration * 60, &rx)?;
     if let Outcome::Completed = outcome {
         database.complete_pomodoro(pomodoro_id)?;
     }
