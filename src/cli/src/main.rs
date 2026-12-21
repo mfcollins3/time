@@ -15,7 +15,8 @@ use clap::{
 
 use crate::commands::mcp::HttpArgs;
 use crate::commands::pomodoro::{
-    AddArgs, DeleteArgs, ListArgs, POMODORO_SECONDS, PurgeArgs, RestoreArgs, StartArgs, UpdateArgs,
+    AddArgs, DEFAULT_POMODORO_MINUTES, DeleteArgs, ListArgs, MAX_POMODORO_MINUTES, PurgeArgs,
+    RestoreArgs, StartArgs, UpdateArgs,
 };
 use crate::i18n::fl;
 
@@ -66,10 +67,7 @@ fn localize(cmd: ClapCommand, root: bool) -> ClapCommand {
         "mcp" => Some(fl!("cmd-mcp-about")),
         "stdio" => Some(fl!("cmd-mcp-stdio-about")),
         "http" => Some(fl!("cmd-mcp-http-about")),
-        "start" => {
-            let minutes: u64 = POMODORO_SECONDS / 60;
-            Some(fl!("cmd-pomodoro-start-about", minutes = minutes))
-        }
+        "start" => Some(fl!("cmd-pomodoro-start-about")),
         "list" => Some(fl!("cmd-pomodoro-list-about")),
         "delete" => Some(fl!("cmd-pomodoro-delete-about")),
         "restore" => Some(fl!("cmd-pomodoro-restore-about")),
@@ -109,10 +107,19 @@ fn localize(cmd: ClapCommand, root: bool) -> ClapCommand {
         cmd = cmd.about(about);
     }
     if cmd.get_name() == "start" {
-        cmd = cmd.mut_arg("format", |a| {
-            a.help(fl!("arg-format-help"))
-                .value_name(fl!("arg-format-placeholder"))
-        });
+        cmd = cmd
+            .mut_arg("duration", |a| {
+                a.help(fl!(
+                    "arg-duration-help",
+                    default = DEFAULT_POMODORO_MINUTES,
+                    max = MAX_POMODORO_MINUTES
+                ))
+                .value_name(fl!("arg-duration-placeholder"))
+            })
+            .mut_arg("format", |a| {
+                a.help(fl!("arg-format-help"))
+                    .value_name(fl!("arg-format-placeholder"))
+            });
     }
     if cmd.get_name() == "list" {
         cmd = cmd
@@ -274,10 +281,10 @@ mod tests {
     #[test]
     fn subcommand_help_is_localized() {
         let text = help(&["naked-time", "pomodoro", "start", "--help"]);
-        assert!(
-            text.contains("Start a 25-minute Pomodoro and record it"),
-            "{text}"
-        );
+        assert!(text.contains("Start a Pomodoro and record it"), "{text}");
+        assert!(text.contains("-d, --duration <MINUTES>"), "{text}");
+        assert!(text.contains("How long the Pomodoro lasts"), "{text}");
+        assert!(text.contains("from 1 to 1440 (default 25)"), "{text}");
         assert!(text.contains("--format <FORMAT>"), "{text}");
         assert!(text.contains("Print help"), "{text}");
     }
@@ -293,6 +300,33 @@ mod tests {
         assert!(parse(&["-f", "csv"]).is_ok());
         assert!(parse(&["--format", "xml"]).is_err());
         assert!(parse(&["json"]).is_err());
+        assert!(parse(&["--duration", "50"]).is_ok());
+        assert!(parse(&["-d", "1", "--format", "json"]).is_ok());
+        assert!(parse(&["--duration", "1440"]).is_ok());
+        assert!(parse(&["--duration", "0"]).is_err());
+        assert!(parse(&["--duration=-5"]).is_err());
+        assert!(parse(&["--duration", "1441"]).is_err());
+        assert!(parse(&["--duration", "abc"]).is_err());
+        assert!(parse(&["--duration", "2.5"]).is_err());
+        assert!(parse(&["--duration"]).is_err());
+    }
+
+    #[test]
+    fn start_duration_defaults_and_parses() {
+        let duration = |args: &[&str]| {
+            let command = ["naked-time", "pomodoro", "start"];
+            let matches = localized_command()
+                .try_get_matches_from(command.iter().chain(args))
+                .unwrap();
+            let start = matches
+                .subcommand_matches("pomodoro")
+                .and_then(|m| m.subcommand_matches("start"))
+                .unwrap();
+            *start.get_one::<u64>("duration").unwrap()
+        };
+        assert_eq!(duration(&[]), 25);
+        assert_eq!(duration(&["-d", "50"]), 50);
+        assert_eq!(duration(&["--duration", "90"]), 90);
     }
 
     #[test]

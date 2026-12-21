@@ -72,6 +72,13 @@ Start a Pomodoro with:
 naked-time pomodoro start
 ```
 
+A Pomodoro lasts 25 minutes. To choose a different length, give `--duration`
+(or `-d`) a whole number of minutes from 1 to 1440 (24 hours):
+
+```sh
+naked-time pomodoro start --duration 50
+```
+
 A progress bar and a countdown show the time remaining. The bar drains as the
 Pomodoro runs, and it is green until 20% of the time is left, then yellow, then
 red for the last 4%. An alarm sounds when the time is up. To end a Pomodoro

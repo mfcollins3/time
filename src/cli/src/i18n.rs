@@ -74,10 +74,7 @@ mod tests {
 
     #[test]
     fn arguments_are_substituted() {
-        assert_eq!(
-            fl!("cmd-pomodoro-start-about", minutes = 25),
-            "Start a 25-minute Pomodoro and record it"
-        );
+        assert_eq!(fl!("error-prefix", message = "it broke"), "Error: it broke");
     }
 
     #[test]
