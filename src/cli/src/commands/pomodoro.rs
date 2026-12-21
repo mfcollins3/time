@@ -4,7 +4,7 @@
 //! The `pomodoro` commands.
 
 use std::error::Error;
-use std::io::{self, Cursor, Write, stdout};
+use std::io::{self, Cursor, Write, stderr, stdout};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -247,10 +247,13 @@ fn classify_answer(line: &str, yes: &str, no: &str) -> Answer {
 /// The bar is frozen while the prompt is showing so that redrawing it does not
 /// disturb what the user is typing, but the countdown continues. Answering `y`
 /// ends the Pomodoro; answering `n` removes the prompt and the bar catches up.
+///
+/// The bar and prompt are written to standard error, leaving standard output
+/// free to be piped to another program.
 fn countdown(total: u64, events: &Receiver<Event>) -> io::Result<Outcome> {
     let start = Instant::now();
-    let mut out = stdout();
-    let bar = ProgressBar::with_draw_target(Some(total), ProgressDrawTarget::stdout());
+    let mut out = stderr();
+    let bar = ProgressBar::with_draw_target(Some(total), ProgressDrawTarget::stderr());
     let mut prompting = false;
     // Fluent trims trailing whitespace, so the space after the prompt is added
     // here.
