@@ -103,8 +103,23 @@ fn park_cursor(out: &mut impl Write, hidden: bool) -> io::Result<()> {
     Ok(())
 }
 
-/// Starts a Pomodoro, records it, and plays an alarm when it completes.
-pub fn start() -> Result<(), Box<dyn Error>> {
+#[derive(Args)]
+pub struct StartArgs {
+    /// Output format.
+    #[arg(
+        short,
+        long,
+        value_enum,
+        default_value_t = OutputFormat::Table,
+        hide_possible_values = true,
+        hide_default_value = true
+    )]
+    pub format: OutputFormat,
+}
+
+/// Starts a Pomodoro, records it, prints it when it ends, and plays an alarm if
+/// it completed.
+pub fn start(args: StartArgs) -> Result<(), Box<dyn Error>> {
     let database = db::Database::open_default()?;
     let pomodoro_id = database.start_pomodoro()?;
 
@@ -132,13 +147,36 @@ pub fn start() -> Result<(), Box<dyn Error>> {
         }
     });
 
-    match countdown(POMODORO_SECONDS, &rx)? {
-        Outcome::Completed => {
-            database.complete_pomodoro(pomodoro_id)?;
-            play_alarm()?;
-        }
-        Outcome::Ended => {}
+    let outcome = countdown(POMODORO_SECONDS, &rx)?;
+    if let Outcome::Completed = outcome {
+        database.complete_pomodoro(pomodoro_id)?;
     }
+    // Print before the alarm, so that a program reading the output gets it
+    // right away, even if the alarm cannot be played.
+    report(
+        &database,
+        pomodoro_id,
+        args.format,
+        &TimeZone::system(),
+        &mut stdout().lock(),
+    )?;
+    if let Outcome::Completed = outcome {
+        play_alarm()?;
+    }
+    Ok(())
+}
+
+/// Prints the Pomodoro with the row id `id`.
+fn report(
+    database: &db::Database,
+    id: i64,
+    format: OutputFormat,
+    tz: &TimeZone,
+    out: &mut impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let pomodoro = database.get_pomodoro_by_row_id(id)?;
+    render(std::slice::from_ref(&pomodoro), format, false, tz, out)?;
+    out.flush()?;
     Ok(())
 }
 
@@ -362,7 +400,7 @@ fn play_alarm() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// How `pomodoro list` prints its results.
+/// How commands print Pomodoros.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
 pub enum OutputFormat {
     Table,
@@ -728,6 +766,49 @@ fn render_table(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::Path;
+
+    /// Records a Pomodoro, optionally completes it, and returns what `report`
+    /// prints for it along with the record itself.
+    fn reported(format: OutputFormat, completed: bool) -> (String, Pomodoro) {
+        let database = db::Database::open(Path::new(":memory:")).unwrap();
+        let id = database.start_pomodoro().unwrap();
+        if completed {
+            database.complete_pomodoro(id).unwrap();
+        }
+        let mut out = Vec::new();
+        report(&database, id, format, &TimeZone::UTC, &mut out).unwrap();
+        let pomodoro = database.get_pomodoro_by_row_id(id).unwrap();
+        (String::from_utf8(out).unwrap(), pomodoro)
+    }
+
+    #[test]
+    fn a_completed_pomodoro_is_reported_as_completed() {
+        let (text, pomodoro) = reported(OutputFormat::Json, true);
+        let rows: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(rows.as_array().unwrap().len(), 1);
+        assert_eq!(rows[0]["id"], pomodoro.public_id.as_str());
+        assert_eq!(rows[0]["status"], "completed");
+        assert_eq!(rows[0]["end_time"], pomodoro.end_time.unwrap().as_str());
+    }
+
+    #[test]
+    fn a_pomodoro_ended_early_is_reported_as_incomplete() {
+        let (text, pomodoro) = reported(OutputFormat::Csv, false);
+        assert_eq!(
+            text,
+            format!(
+                "id,start_time,end_time,status\n{},{},,incomplete\n",
+                pomodoro.public_id, pomodoro.start_time
+            )
+        );
+    }
+
+    #[test]
+    fn a_reported_pomodoro_is_shown_in_a_table() {
+        let (text, pomodoro) = reported(OutputFormat::Table, true);
+        assert!(text.contains(&pomodoro.public_id), "{text}");
+    }
 
     #[test]
     fn a_pomodoro_is_in_focus_until_a_fifth_remains() {

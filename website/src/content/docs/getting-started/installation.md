@@ -79,6 +79,24 @@ early, press CTRL+C and answer `y`. The bar pauses while it asks, but the time
 keeps counting. The bar and the question are written to standard error, so they
 stay in the terminal if you redirect standard output.
 
+When the Pomodoro ends, it is printed to standard output, with the status
+`completed` if the time ran out or `incomplete` if you ended it early.
+`--format` accepts `table` (the default), `csv`, or `json`, as it does for
+`pomodoro list`, so you can pipe the result to another program. For example,
+with [jq](https://jqlang.org), to print the ID of the Pomodoro:
+
+```sh
+naked-time pomodoro start --format json | jq -r '.[0].id'
+```
+
+In a pipeline, CTRL+C also reaches the other programs and normally stops them,
+so they receive nothing if you end the Pomodoro early (it is still recorded). To
+keep them running, ignore the signal for them in macOS and Linux shells:
+
+```sh
+naked-time pomodoro start --format json | (trap '' INT; jq -r '.[0].id')
+```
+
 List the Pomodoros you have recorded, most recent first:
 
 ```sh
