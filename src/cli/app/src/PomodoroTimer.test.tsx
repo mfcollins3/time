@@ -3,7 +3,8 @@
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PomodoroTimer, EMPTY_SAVED, type Saved } from "./PomodoroTimer";
+import { createRef } from "react";
+import { PomodoroTimer, EMPTY_SAVED, type Saved, type TimerHandle } from "./PomodoroTimer";
 import { DEFAULT_STRINGS } from "./strings";
 
 const TOTAL = 1500;
@@ -183,5 +184,121 @@ describe("PomodoroTimer", () => {
   it("uses the duration override, when given, for the ring", async () => {
     setup({ durationOverride: 60 });
     expect(screen.getByRole("timer").textContent).toBe("1:00");
+  });
+});
+
+describe("PomodoroTimer started by the assistant", () => {
+  const enableSound = () => screen.queryByRole("button", { name: DEFAULT_STRINGS.enableSound });
+
+  async function setupAsync(overrides: Parameters<typeof setup>[0]) {
+    let result!: ReturnType<typeof setup>;
+    await act(async () => {
+      result = setup(overrides);
+    });
+    return result;
+  }
+
+  it("starts without a click when asked to, and remembers the request", async () => {
+    const { props, audio } = await setupAsync({ startRequest: 7 });
+    expect(props.begin).toHaveBeenCalledTimes(1);
+    expect(audio.play).not.toHaveBeenCalled();
+    expect(props.onSave).toHaveBeenLastCalledWith({
+      version: 1,
+      id: "abc",
+      startedAt: T0,
+      total: TOTAL,
+      lastRequest: 7,
+    } satisfies Saved);
+  });
+
+  it("does not repeat a request it has already handled", async () => {
+    const { props } = await setupAsync({
+      startRequest: 7,
+      saved: { ...EMPTY_SAVED, lastRequest: 7 },
+    });
+    expect(props.begin).not.toHaveBeenCalled();
+  });
+
+  it("keeps the handled request after the Pomodoro completes", async () => {
+    const { props } = await setupAsync({ startRequest: 7 });
+    await advance(TOTAL);
+    expect(props.onSave).toHaveBeenLastCalledWith({ ...EMPTY_SAVED, lastRequest: 7 });
+    expect(props.begin).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not begin again while a Pomodoro is running", async () => {
+    const saved: Saved = { version: 1, id: "xyz", startedAt: T0, total: TOTAL };
+    const { props } = await setupAsync({ startRequest: 7, saved });
+    expect(props.begin).not.toHaveBeenCalled();
+  });
+
+  it("offers to enable sound, and unlocks the audio when clicked", async () => {
+    const { audio } = await setupAsync({ startRequest: 7 });
+    await act(async () => {
+      fireEvent.click(enableSound()!);
+    });
+    expect(audio.play).toHaveBeenCalledTimes(1);
+    expect(audio.pause).toHaveBeenCalled();
+    expect(audio.muted).toBe(false);
+    expect(enableSound()).toBeNull();
+    expect(screen.getByText(DEFAULT_STRINGS.soundEnabled)).toBeTruthy();
+  });
+
+  it("keeps offering to enable sound when the audio cannot be unlocked", async () => {
+    const audio = fakeAudio(vi.fn().mockRejectedValue(new Error("NotAllowedError")));
+    await setupAsync({
+      startRequest: 7,
+      createAudio: () => audio as unknown as HTMLAudioElement,
+    });
+    await act(async () => {
+      fireEvent.click(enableSound()!);
+    });
+    expect(enableSound()).toBeTruthy();
+  });
+
+  it("offers to enable sound for a resumed Pomodoro", async () => {
+    const saved: Saved = { version: 1, id: "xyz", startedAt: T0, total: TOTAL };
+    await setupAsync({ saved });
+    expect(enableSound()).toBeTruthy();
+  });
+
+  it("does not offer to enable sound after the user clicked Start", async () => {
+    setup();
+    await start();
+    expect(enableSound()).toBeNull();
+  });
+
+  it("can be started through its handle, returning the new Pomodoro", async () => {
+    const ref = createRef<TimerHandle>();
+    const { props } = setup({ ref });
+    let started;
+    await act(async () => {
+      started = await ref.current!.start();
+    });
+    expect(started).toEqual({ id: "abc", durationSeconds: TOTAL });
+    expect(props.begin).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses a second start through its handle", async () => {
+    const ref = createRef<TimerHandle>();
+    const { props } = setup({ ref });
+    let second: Promise<unknown>;
+    await act(async () => {
+      const first = ref.current!.start();
+      second = ref.current!.start();
+      second.catch(() => {});
+      await first;
+    });
+    await expect(second!).rejects.toThrow(DEFAULT_STRINGS.alreadyRunning);
+    expect(props.begin).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports through its handle that the Pomodoro could not begin", async () => {
+    const ref = createRef<TimerHandle>();
+    setup({ ref, begin: vi.fn().mockRejectedValue(new Error("no")) });
+    await act(async () => {
+      await expect(ref.current!.start()).rejects.toThrow(DEFAULT_STRINGS.errorBegin);
+    });
+    expect(screen.getByRole("button", { name: "Start" })).toBeTruthy();
   });
 });

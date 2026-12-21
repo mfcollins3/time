@@ -87,7 +87,9 @@ file. `src/mcp/app.rs` embeds it, serves it as the resource
 `naked-time-strings` script element. The view's text is defined in the `## MCP
 App` section of `time.ftl`; add a key to `strings.ts`, `app.rs`, and the `.ftl`
 file together. The app-only tools `begin_pomodoro` and `finish_pomodoro` back
-the view, and the server enforces the Pomodoro's length. Test the view with
+the view, and the server enforces the Pomodoro's length. The assistant starts
+the countdown with `show_pomodoro_timer`'s `start` argument, or with the
+`start_pomodoro` tool that the view registers (`src/assistant.ts`). Test the view with
 `pnpm --dir app test`; see `docs/adrs/draft-pomodoro-timer-mcp-app.md`.
 
 ## Localization

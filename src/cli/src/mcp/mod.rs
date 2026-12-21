@@ -27,9 +27,10 @@ use crate::db::Database;
 const INSTRUCTIONS: &str = "Naked Time records Pomodoros: 25-minute focus sessions. \
 Use list_pomodoros to browse them (newest first, paged with a cursor), get_pomodoro to \
 read one, add_pomodoro to record a finished one, update_pomodoro to change its times, and \
-delete_pomodoro to remove one. To do a Pomodoro now, call show_pomodoro_timer: it shows a \
-countdown that records the Pomodoro when the user clicks Start. Times are returned as UTC \
-ISO-8601 timestamps.";
+delete_pomodoro to remove one. To start a Pomodoro now, call show_pomodoro_timer with \
+`start` set to true: the countdown starts by itself and the Pomodoro is recorded. Leave \
+`start` out only when the user wants to see the timer without starting it. Times are \
+returned as UTC ISO-8601 timestamps.";
 
 /// The MCP server. It is cheap to clone: every clone shares one database
 /// connection, which is how the HTTP transport gives each session a handler.

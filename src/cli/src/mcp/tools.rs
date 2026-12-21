@@ -71,6 +71,13 @@ pub struct FinishParams {
     id: String,
 }
 
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct ShowTimerParams {
+    /// Start the countdown right away instead of waiting for the user to click Start.
+    /// Set it to true when the user asked to start a Pomodoro now.
+    start: Option<bool>,
+}
+
 /// The form shown to the user to confirm a deletion.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 struct DeleteConfirmation {
@@ -194,21 +201,25 @@ not before the end. To remove a Pomodoro use delete_pomodoro.",
     }
 
     #[tool(
-        description = "Show the Pomodoro timer: a 25 minute countdown that the user starts \
-by clicking Start. Use this when the user wants to do a Pomodoro now. Nothing is recorded \
-until the user clicks Start; the timer then records the Pomodoro and marks it complete when \
-the time is up. Hosts that cannot show the timer only receive a text description.",
+        description = "Show the Pomodoro timer, a 25 minute countdown. Use this when the user \
+wants to do a Pomodoro now. With `start` true the countdown starts by itself; otherwise the \
+user starts it by clicking Start. The timer records the Pomodoro when the countdown starts and \
+marks it complete when the time is up. Hosts that cannot show the timer only receive a text \
+description, and nothing is recorded.",
         annotations(
             title = "Show Pomodoro Timer",
-            read_only_hint = true,
+            read_only_hint = false,
             destructive_hint = false,
-            idempotent_hint = true,
+            idempotent_hint = false,
             open_world_hint = false
         ),
         meta = app::model_and_app()
     )]
-    fn show_pomodoro_timer(&self) -> Result<CallToolResult, McpError> {
-        Ok(Self::timer_result())
+    fn show_pomodoro_timer(
+        &self,
+        Parameters(params): Parameters<ShowTimerParams>,
+    ) -> Result<CallToolResult, McpError> {
+        Ok(Self::timer_result(params.start.unwrap_or(false)))
     }
 
     #[tool(
@@ -447,9 +458,22 @@ impl NakedTimeServer {
         Ok(Self::deletion_result(&id, deleted, String::new()))
     }
 
-    fn timer_result() -> CallToolResult {
-        let mut result = CallToolResult::success(vec![ContentBlock::text(fl!("mcp-timer-shown"))]);
-        result.structured_content = Some(json!({ "duration_seconds": app::duration().as_secs() }));
+    fn timer_result(start: bool) -> CallToolResult {
+        let text = if start {
+            fl!("mcp-timer-started")
+        } else {
+            fl!("mcp-timer-shown")
+        };
+        let mut result = CallToolResult::success(vec![ContentBlock::text(text)]);
+        let mut content = json!({
+            "duration_seconds": app::duration().as_secs(),
+            "start": start,
+        });
+        if start {
+            // Lets the view ignore a result that the host replays later.
+            content["requested_at_ms"] = json!(jiff::Timestamp::now().as_millisecond());
+        }
+        result.structured_content = Some(content);
         result
     }
 

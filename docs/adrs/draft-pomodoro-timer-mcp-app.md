@@ -1,6 +1,6 @@
 ---
 status: "proposed"
-date: 2026-12-20
+date: 2026-12-21
 decision-makers: Michael Collins
 ---
 
@@ -26,8 +26,8 @@ and does not change the existing five tools.
 
 ## Decision Drivers
 
-* The user starts the Pomodoro by clicking a button, shows a circular countdown,
-  and hears the alarm when it is over, as in the CLI.
+* The user starts the Pomodoro by clicking a button or by asking the assistant,
+  sees a circular countdown, and hears the alarm when it is over, as in the CLI.
 * The countdown must stay correct when the host throttles the view's timers.
 * The server must keep one source of truth for Pomodoros, whatever the view does.
 * Hosts that do not support MCP Apps must still get a working, text-only server.
@@ -55,12 +55,13 @@ sequenceDiagram
     participant H as Host
     participant V as Timer view
     participant S as naked-time mcp
-    A->>S: show_pomodoro_timer
-    S-->>H: result + _meta.ui.resourceUri
+    A->>S: show_pomodoro_timer(start)
+    S-->>H: result (start, requested_at_ms) + _meta.ui.resourceUri
     H->>S: resources/read ui://naked-time/pomodoro-timer.html
     S-->>H: HTML with localized strings
     H->>V: render in sandboxed iframe
-    V->>S: begin_pomodoro (user clicked Start)
+    H->>V: tool result
+    V->>S: begin_pomodoro (fresh request to start, Start click, or start_pomodoro)
     S-->>V: id, duration_seconds
     Note over V: countdown from the clock
     V->>S: finish_pomodoro (time is up)
@@ -70,8 +71,19 @@ sequenceDiagram
 
 * Three tools. `show_pomodoro_timer` is read-only and visible to the model; it
   records nothing. `begin_pomodoro` and `finish_pomodoro` are visible to the view
-  only (`_meta.ui.visibility: ["app"]`), so the model does not start Pomodoros
-  on its own. Every tool keeps a title and annotations.
+  only (`_meta.ui.visibility: ["app"]`). Every tool keeps a title and
+  annotations. `show_pomodoro_timer` still records nothing itself, but it is not
+  marked read-only, because it can ask the view to start.
+* The assistant can start the countdown in two ways. `show_pomodoro_timer` takes
+  `start`, and the view acts on it when it receives the tool result. This works
+  in any MCP Apps host. The view also registers a `start_pomodoro` tool with the
+  ext-apps SDK, which serves it over the Apps `tools/list` and `tools/call`
+  channel and mirrors it into WebMCP (`document.modelContext`). Only hosts that
+  offer app tools to the model can use it, so it does not replace `start`.
+* A host may replay a tool result, for example in a reopened conversation. The
+  server stamps a request to start with `requested_at_ms`, and the view ignores
+  one more than 60 seconds old. It also saves the last stamp it acted on in view
+  state, where the host supports that.
 * The view is a resource at `ui://naked-time/pomodoro-timer.html` with the MIME
   type `text/html;profile=mcp-app`. It is built from `src/cli/app` by `build.rs`
   into one HTML file (React, CSS, and the alarm as a data URL) and embedded with
@@ -88,7 +100,9 @@ sequenceDiagram
 * The alarm is the same `alarm.mp3` as the CLI's. Browsers only allow audio after
   a user gesture, so the Start click plays the clip muted to unlock it. If the
   alarm is still refused, for example after a resume with no click, the view says
-  so and the Pomodoro is still recorded.
+  so and the Pomodoro is still recorded. A countdown that started without a
+  click, or was resumed, shows an **Enable sound** button that unlocks the
+  audio.
 * Localized strings are written into the page by the server when it serves the
   resource, as JSON in a script element (with `<` escaped), using the same
   Fluent messages as the rest of the CLI. The view carries English defaults for
@@ -106,6 +120,12 @@ sequenceDiagram
   targets, now needs Node.js and pnpm, and the binary grows by about 630 KB.
 * Bad, because the view cannot be cancelled. A user who closes it leaves an
   incomplete Pomodoro behind.
+* Good, because asking for a Pomodoro is enough to start one.
+* Bad, because a model can now start a Pomodoro the user did not mean to start.
+  It stays incomplete unless it runs its full length.
+* Bad, because a request replayed within 60 seconds, in a host without view
+  state, can start a second Pomodoro.
+* Bad, because the alarm after an automatic start needs one click.
 * Bad, because the sandbox decides whether audio can play, so the alarm cannot be
   guaranteed in every host.
 

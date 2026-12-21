@@ -105,6 +105,9 @@ fn strings() -> Value {
         "errorFinish": fl!("app-error-finish"),
         "alarmBlocked": fl!("app-alarm-blocked"),
         "timeRemaining": fl!("app-time-remaining"),
+        "enableSound": fl!("app-enable-sound"),
+        "soundEnabled": fl!("app-sound-enabled"),
+        "alreadyRunning": fl!("app-already-running"),
     })
 }
 
