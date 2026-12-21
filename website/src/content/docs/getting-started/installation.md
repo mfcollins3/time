@@ -72,6 +72,13 @@ Start a Pomodoro with:
 naked-time pomodoro start
 ```
 
+A progress bar and a countdown show the time remaining. The bar drains as the
+Pomodoro runs, and it is green until 20% of the time is left, then yellow, then
+red for the last 4%. An alarm sounds when the time is up. To end a Pomodoro
+early, press CTRL+C and answer `y`. The bar pauses while it asks, but the time
+keeps counting. The bar and the question are written to standard error, so they
+stay in the terminal if you redirect standard output.
+
 List the Pomodoros you have recorded, most recent first:
 
 ```sh

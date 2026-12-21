@@ -4,7 +4,7 @@
 //! The `pomodoro` commands.
 
 use std::error::Error;
-use std::io::{self, Cursor, Write, stdout};
+use std::io::{self, Cursor, Write, stderr, stdout};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 use clap::{Args, ValueEnum};
 use comfy_table::Table;
 use comfy_table::presets::NOTHING;
+use indicatif::{ProgressBar, ProgressDrawTarget, ProgressStyle};
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, civil};
 use serde::Serialize;
@@ -37,6 +38,69 @@ enum Event {
 enum Outcome {
     Completed,
     Ended,
+}
+
+/// The stage of a Pomodoro, based on how much of its time is left. The
+/// thresholds match the iOS app.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Phase {
+    Focus,
+    Warning,
+    Urgent,
+}
+
+impl Phase {
+    fn from_remaining(remaining: u64, total: u64) -> Self {
+        if remaining * 100 <= total * 4 {
+            Phase::Urgent
+        } else if remaining * 100 <= total * 20 {
+            Phase::Warning
+        } else {
+            Phase::Focus
+        }
+    }
+
+    fn color(self) -> &'static str {
+        match self {
+            Phase::Focus => "green",
+            Phase::Warning => "yellow",
+            Phase::Urgent => "red",
+        }
+    }
+}
+
+fn format_remaining(secs: u64) -> String {
+    format!("{}:{:02}", secs / 60, secs % 60)
+}
+
+fn bar_style(phase: Phase) -> ProgressStyle {
+    let color = phase.color();
+    ProgressStyle::with_template(&format!("{{bar:40.{color}}} {{msg:.{color}}}"))
+        .expect("the progress bar template is valid")
+}
+
+/// Draws the bar with `remaining` of `total` seconds left.
+fn show_remaining(
+    bar: &ProgressBar,
+    out: &mut impl Write,
+    remaining: u64,
+    total: u64,
+) -> io::Result<()> {
+    bar.set_style(bar_style(Phase::from_remaining(remaining, total)));
+    bar.set_position(remaining);
+    bar.set_message(format_remaining(remaining));
+    park_cursor(out, bar.is_hidden())
+}
+
+/// indicatif leaves the cursor in the last column, where anything the terminal
+/// echoes (such as `^C`) wraps onto a new line and upsets the positioning of the
+/// prompt. Moves it back to the start of the bar.
+fn park_cursor(out: &mut impl Write, hidden: bool) -> io::Result<()> {
+    if !hidden {
+        write!(out, "\r")?;
+        out.flush()?;
+    }
+    Ok(())
 }
 
 /// Starts a Pomodoro, records it, and plays an alarm when it completes.
@@ -179,12 +243,17 @@ fn classify_answer(line: &str, yes: &str, no: &str) -> Answer {
 /// Counts down from `total` seconds, showing the time remaining once per
 /// second.
 ///
-/// If the user presses CTRL+C, a confirmation prompt is shown below the time
-/// while the countdown continues. Answering `y` ends the Pomodoro; answering
-/// `n` removes the prompt and the countdown carries on.
+/// If the user presses CTRL+C, a confirmation prompt is shown below the bar.
+/// The bar is frozen while the prompt is showing so that redrawing it does not
+/// disturb what the user is typing, but the countdown continues. Answering `y`
+/// ends the Pomodoro; answering `n` removes the prompt and the bar catches up.
+///
+/// The bar and prompt are written to standard error, leaving standard output
+/// free to be piped to another program.
 fn countdown(total: u64, events: &Receiver<Event>) -> io::Result<Outcome> {
     let start = Instant::now();
-    let mut out = stdout().lock();
+    let mut out = stderr();
+    let bar = ProgressBar::with_draw_target(Some(total), ProgressDrawTarget::stderr());
     let mut prompting = false;
     // Fluent trims trailing whitespace, so the space after the prompt is added
     // here.
@@ -194,21 +263,9 @@ fn countdown(total: u64, events: &Receiver<Event>) -> io::Result<Outcome> {
 
     for elapsed in 0..=total {
         let remaining = total - elapsed;
-        // "\x1b[K" clears to end of line so a shorter time (e.g. "9:59" after
-        // "10:00") doesn't leave a stale trailing character.
-        if prompting {
-            // The time is on the line above the prompt. Save the cursor, which
-            // is wherever the user is typing, redraw the time, and restore it.
-            write!(
-                out,
-                "\x1b7\x1b[1A\r{}:{:02}\x1b[K\x1b8",
-                remaining / 60,
-                remaining % 60
-            )?;
-        } else {
-            write!(out, "\r{}:{:02}\x1b[K", remaining / 60, remaining % 60)?;
+        if !prompting {
+            show_remaining(&bar, &mut out, remaining, total)?;
         }
-        out.flush()?;
 
         if remaining == 0 {
             break;
@@ -231,28 +288,37 @@ fn countdown(total: u64, events: &Receiver<Event>) -> io::Result<Outcome> {
             match event {
                 Event::Interrupt if !prompting => {
                     prompting = true;
+                    // Redraw to erase the echoed `^C`.
+                    show_remaining(&bar, &mut out, remaining, total)?;
                     write!(out, "\n{prompt}")?;
                     out.flush()?;
                 }
                 Event::Interrupt => {}
-                Event::Line(_) if !prompting => {}
+                Event::Line(_) if !prompting => {
+                    // The echoed Enter moved the cursor below the bar.
+                    if !bar.is_hidden() {
+                        write!(out, "\x1b[1A\r")?;
+                        out.flush()?;
+                    }
+                    show_remaining(&bar, &mut out, remaining, total)?;
+                }
                 Event::Line(line) => match classify_answer(&line, &yes, &no) {
                     Answer::Yes => {
-                        // Move up over the time and prompt and clear them.
+                        // Move up over the bar and prompt and clear them.
                         write!(out, "\x1b[2A\r\x1b[J")?;
                         out.flush()?;
+                        bar.finish_and_clear();
                         return Ok(Outcome::Ended);
                     }
                     // An empty answer (just Enter) selects the default, "n".
                     Answer::No => {
                         prompting = false;
-                        // Clear the prompt, leaving the cursor on the time.
+                        // Clear the prompt, leaving the cursor on the bar.
                         write!(out, "\x1b[1A\r\x1b[J\x1b[1A\r")?;
                         out.flush()?;
-                        // Redraw the time immediately on its own line.
+                        // Catch the bar up immediately.
                         let remaining = total.saturating_sub(start.elapsed().as_secs());
-                        write!(out, "{}:{:02}\x1b[K", remaining / 60, remaining % 60)?;
-                        out.flush()?;
+                        show_remaining(&bar, &mut out, remaining, total)?;
                     }
                     Answer::Invalid => {
                         // Invalid answer: replace it with a fresh prompt.
@@ -273,11 +339,15 @@ fn countdown(total: u64, events: &Receiver<Event>) -> io::Result<Outcome> {
     }
 
     if prompting {
-        // The Pomodoro finished while the prompt was showing; remove it.
-        write!(out, "\r\x1b[J")?;
-    } else {
-        writeln!(out)?;
+        // The Pomodoro finished while the prompt was showing; remove it and
+        // bring the frozen bar up to date.
+        write!(out, "\r\x1b[J\x1b[1A\r")?;
+        out.flush()?;
+        show_remaining(&bar, &mut out, 0, total)?;
     }
+    // Unlike `finish`, `abandon` leaves the bar drained.
+    bar.abandon();
+    writeln!(out)?;
     Ok(Outcome::Completed)
 }
 
@@ -658,6 +728,66 @@ fn render_table(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_pomodoro_is_in_focus_until_a_fifth_remains() {
+        assert_eq!(Phase::from_remaining(1500, 1500), Phase::Focus);
+        assert_eq!(Phase::from_remaining(301, 1500), Phase::Focus);
+        assert_eq!(Phase::from_remaining(21, 100), Phase::Focus);
+    }
+
+    #[test]
+    fn a_pomodoro_warns_from_a_fifth_remaining() {
+        assert_eq!(Phase::from_remaining(300, 1500), Phase::Warning);
+        assert_eq!(Phase::from_remaining(61, 1500), Phase::Warning);
+        assert_eq!(Phase::from_remaining(20, 100), Phase::Warning);
+        assert_eq!(Phase::from_remaining(5, 100), Phase::Warning);
+    }
+
+    #[test]
+    fn a_pomodoro_is_urgent_from_four_percent_remaining() {
+        assert_eq!(Phase::from_remaining(60, 1500), Phase::Urgent);
+        assert_eq!(Phase::from_remaining(0, 1500), Phase::Urgent);
+        assert_eq!(Phase::from_remaining(4, 100), Phase::Urgent);
+        assert_eq!(Phase::from_remaining(0, 0), Phase::Urgent);
+    }
+
+    #[test]
+    fn each_phase_has_its_color() {
+        assert_eq!(Phase::Focus.color(), "green");
+        assert_eq!(Phase::Warning.color(), "yellow");
+        assert_eq!(Phase::Urgent.color(), "red");
+    }
+
+    #[test]
+    fn remaining_time_is_formatted_as_minutes_and_seconds() {
+        assert_eq!(format_remaining(1500), "25:00");
+        assert_eq!(format_remaining(599), "9:59");
+        assert_eq!(format_remaining(60), "1:00");
+        assert_eq!(format_remaining(5), "0:05");
+        assert_eq!(format_remaining(0), "0:00");
+    }
+
+    #[test]
+    fn every_phase_has_a_valid_bar_style() {
+        for phase in [Phase::Focus, Phase::Warning, Phase::Urgent] {
+            bar_style(phase);
+        }
+    }
+
+    #[test]
+    fn the_cursor_returns_to_the_start_of_a_visible_bar() {
+        let mut out = Vec::new();
+        park_cursor(&mut out, false).unwrap();
+        assert_eq!(out, b"\r");
+    }
+
+    #[test]
+    fn nothing_is_written_for_a_hidden_bar() {
+        let mut out = Vec::new();
+        park_cursor(&mut out, true).unwrap();
+        assert!(out.is_empty());
+    }
 
     fn memory() -> db::Database {
         db::Database::open(std::path::Path::new(":memory:")).unwrap()
