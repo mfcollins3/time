@@ -5,9 +5,11 @@ import AppIntents
 import Foundation
 import TimeShare
 
-/// Starts a standard Pomodoro. It backs the phrases such as "Start a Pomodoro
-/// in Naked Time", where nothing says how long it should be.
-struct StartPomodoroIntent: AppIntent {
+/// Starts a standard Pomodoro. It is a tool for Siri's model and backs the
+/// App Shortcut phrases such as "Start a Pomodoro in Naked Time", where nothing
+/// says how long it should be.
+@AppIntent(.tool)
+struct StartPomodoroIntent {
     static let title: LocalizedStringResource = "pomodoro_start_intent_title"
     static let description = IntentDescription("pomodoro_start_intent_description")
     static let searchKeywords: [LocalizedStringResource] = [

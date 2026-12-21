@@ -3,7 +3,7 @@
 
 import AppIntents
 
-/// Why a Pomodoro could not be started or cancelled. The message is read to
+/// Why a Pomodoro could not be started, cancelled, or recorded. The message is read to
 /// the user and, when Siri's model is in the loop, to the model, so each says
 /// what happened and what would fix it.
 enum PomodoroIntentError: Error, CustomLocalizedStringResourceConvertible {
@@ -12,6 +12,8 @@ enum PomodoroIntentError: Error, CustomLocalizedStringResourceConvertible {
     case alreadyRunning
     case alarmsDenied
     case notRunning
+    case invalidTimeRange
+    case endsInTheFuture
 
     var localizedStringResource: LocalizedStringResource {
         switch self {
@@ -25,6 +27,10 @@ enum PomodoroIntentError: Error, CustomLocalizedStringResourceConvertible {
             "pomodoro_error_alarms_denied"
         case .notRunning:
             "pomodoro_error_not_running"
+        case .invalidTimeRange:
+            "pomodoro_error_invalid_time_range"
+        case .endsInTheFuture:
+            "pomodoro_error_ends_in_the_future"
         }
     }
 }
