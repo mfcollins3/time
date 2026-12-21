@@ -462,6 +462,17 @@
         }
       }
     },
+    "pomodoro_error_ends_in_the_future" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Pomodoro can only be recorded after it ends, and that time has not come yet. To time one that is happening now, start a Pomodoro instead."
+          }
+        }
+      }
+    },
     "pomodoro_error_invalid_duration" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -469,6 +480,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A Pomodoro must be longer than zero minutes. Ask again with a longer time."
+          }
+        }
+      }
+    },
+    "pomodoro_error_invalid_time_range" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Pomodoro has to end after it starts. Ask the person for the start and end times again."
           }
         }
       }
@@ -513,6 +535,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Focus"
+          }
+        }
+      }
+    },
+    "pomodoro_keyword_log" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "log"
           }
         }
       }
@@ -605,6 +638,61 @@
         }
       }
     },
+    "pomodoro_record_end_time_description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When the Pomodoro ended, in the device time zone. Empty if it was cancelled."
+          }
+        }
+      }
+    },
+    "pomodoro_record_intent_description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Records a Pomodoro that was already finished, for example one done earlier without the app. It adds a completed session to the history. To start a timer that runs now, use the Start Pomodoro action instead."
+          }
+        }
+      }
+    },
+    "pomodoro_record_intent_end_description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When the Pomodoro ended, in the person's local time zone. It must be after the start and not in the future. A standard Pomodoro lasts 25 minutes."
+          }
+        }
+      }
+    },
+    "pomodoro_record_intent_start_description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When the Pomodoro started, in the person's local time zone, such as today at 2:00 PM."
+          }
+        }
+      }
+    },
+    "pomodoro_record_intent_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record Pomodoro"
+          }
+        }
+      }
+    },
     "pomodoro_record_outcome" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -612,6 +700,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Outcome"
+          }
+        }
+      }
+    },
+    "pomodoro_record_outcome_description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whether the Pomodoro ran to its end (completed) or was stopped early (cancelled)."
           }
         }
       }
@@ -627,6 +726,17 @@
         }
       }
     },
+    "pomodoro_record_planned_length_description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How long the Pomodoro was set to run. A standard Pomodoro is 25 minutes."
+          }
+        }
+      }
+    },
     "pomodoro_record_start_time" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -634,6 +744,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Start Time"
+          }
+        }
+      }
+    },
+    "pomodoro_record_start_time_description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When the Pomodoro started, in the device time zone."
           }
         }
       }
@@ -666,7 +787,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Starts a Pomodoro that lasts the standard length and times it with an alarm."
+            "value" : "Starts a standard Pomodoro, a 25-minute focus timer that rings an alarm at the end, and records it in the history. Use it when the person does not say how long. To start a timer of a particular length, use the timer action. It fails if a Pomodoro is already running."
           }
         }
       }

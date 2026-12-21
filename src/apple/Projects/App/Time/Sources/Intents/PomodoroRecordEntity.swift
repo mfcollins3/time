@@ -17,19 +17,31 @@ struct PomodoroRecordEntity: IndexedEntity {
 
     let id: UUID
 
-    // TODO(27.3): add `description:` to each property for Siri's model once the
-    // deployment target reaches iOS 27.3.
-    @Property(title: "pomodoro_record_start_time", indexingKey: \.startDate)
+    @Property(
+        title: "pomodoro_record_start_time",
+        description: "pomodoro_record_start_time_description",
+        indexingKey: \.startDate
+    )
     var startTime: Date
 
     /// `nil` for a cancelled Pomodoro.
-    @Property(title: "pomodoro_record_end_time", indexingKey: \.endDate)
+    @Property(
+        title: "pomodoro_record_end_time",
+        description: "pomodoro_record_end_time_description",
+        indexingKey: \.endDate
+    )
     var endTime: Date?
 
-    @Property(title: "pomodoro_record_planned_length")
+    @Property(
+        title: "pomodoro_record_planned_length",
+        description: "pomodoro_record_planned_length_description"
+    )
     var plannedDuration: Duration
 
-    @Property(title: "pomodoro_record_outcome")
+    @Property(
+        title: "pomodoro_record_outcome",
+        description: "pomodoro_record_outcome_description"
+    )
     var outcome: PomodoroOutcome
 
     var displayRepresentation: DisplayRepresentation {
@@ -58,7 +70,7 @@ struct PomodoroRecordEntity: IndexedEntity {
     }
 
     /// The day and times it ran, such as "Dec 20, 2:00 – 2:25 PM".
-    private var timeRange: String {
+    var timeRange: String {
         guard let endTime else {
             return startTime.formatted(date: .abbreviated, time: .shortened)
         }

@@ -12,7 +12,9 @@ Guidelines and App ReviewGuidelines
 
 ## Core Instructions
 
-* Target iOS 27.0 or later. (Yes, it definitely exists.)
+* Target iOS 27.3 or later (the Siri AI tool intents need it). The watchOS app
+  targets watchOS 27.0, because tool intents are unavailable there. (Yes, it
+  definitely exists.)
 * Swift 6.2 or later, using modern Swift concurrency. Always choose async/await
   APIs over closure-based variants whenever they exist.
 * SwiftUI backed up by `@Observable` classes for shared data.
@@ -158,6 +160,10 @@ types, so the standard 25-minute Pomodoro is a separate parameterless
 `xcrun sirimetadataanalyzer` on the built `Time.app` (from `xcodebuild build`;
 test builds do not extract the metadata).
 
+`StartPomodoroIntent` and `RecordPomodoroIntent` are `@AppIntent(.tool)` tools
+for Siri's model (iOS 27.3). The Clock schema intents cannot be tools. Adding a
+tool makes the App Shortcut phrases unavailable to Siri; see the ADR.
+
 Finished Pomodoros are exposed as `PomodoroRecordEntity` (an `IndexedEntity`,
 separate from the running-timer `PomodoroEntity`). `PomodoroIndexer` indexes
 them at launch and after every save, so Siri and Spotlight find them. A query
@@ -195,6 +201,9 @@ apple/                                  Directory containing Naked Time apps for
 |   |   |   |   |-- PomodoroRecordQuery.swift  Finds finished Pomodoros, backs the Shortcuts Find action, and reindexes Spotlight
 |   |   |   |   |-- PomodoroOutcome.swift  `AppEnum` for whether a finished Pomodoro was completed or cancelled
 |   |   |   |   |-- OpenPomodoroRecordIntent.swift  `OpenIntent` that opens a Pomodoro from a Spotlight or Siri result
+|   |   |   |   |-- RecordPomodoroIntent.swift  Tool for Siri's model that records a Pomodoro done outside Naked Time
+|   |   |   |   |-- PomodoroRecordEntity+Snippet.swift  The `CardSnippet` Siri shows for a finished Pomodoro
+|   |   |   |   |-- PomodoroRecordCard.swift  The SwiftUI view of that card
 |   |   |   |   |-- StartPomodoroIntent.swift  Starts a standard Pomodoro; backs the App Shortcut phrases
 |   |   |   |   |-- CreatePomodoroTimerIntent.swift  `.clock.createTimer`: starts a Pomodoro of a requested length
 |   |   |   |   |-- CancelPomodoroIntent.swift  `.clock.cancelTimer`: cancels the running Pomodoro

@@ -74,7 +74,7 @@ jobs:
         working-directory: src/apple
     env:
       # Keep in sync with the Xcode version used for local development.
-      XCODE_VERSION: "27.2"
+      XCODE_VERSION: "27.3"
       EXTERNAL_GROUP: Early Adopters
     steps:
       - uses: actions/checkout@v7

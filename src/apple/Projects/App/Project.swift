@@ -37,7 +37,7 @@ let project = Project(
             ],
             product: .app,
             bundleId: "software.naked.time",
-            deploymentTargets: .iOS("27.0"),
+            deploymentTargets: .iOS("27.3"),
             infoPlist: .extendingDefault(with: [
                 "CFBundleIconName": "AppIcon",
                 "CFBundleShortVersionString": "$(MARKETING_VERSION)",
@@ -144,7 +144,7 @@ let project = Project(
             ],
             product: .appExtension,
             bundleId: "software.naked.time.widgets",
-            deploymentTargets: .iOS("27.0"),
+            deploymentTargets: .iOS("27.3"),
             infoPlist: .extendingDefault(with: [
                 "CFBundleDisplayName": "Naked Time",
                 "CFBundleShortVersionString": "$(MARKETING_VERSION)",
@@ -185,7 +185,7 @@ let project = Project(
             ],
             product: .unitTests,
             bundleId: "software.naked.time.tests",
-            deploymentTargets: .iOS("27.0"),
+            deploymentTargets: .iOS("27.3"),
             sources: [
                 "TimeTests/Sources/**"
             ],
