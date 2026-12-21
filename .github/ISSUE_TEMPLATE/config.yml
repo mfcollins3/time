@@ -1,0 +1,14 @@
+# Copyright 2026 Michael F. Collins, III
+# Licensed under the Naked Time license. See LICENSE.md for details.
+
+blank_issues_enabled: false
+contact_links:
+  - name: Suggest a feature
+    url: https://github.com/mfcollins3/time/discussions
+    about: Describe the problem you want Naked Time to solve.
+  - name: Ask a question
+    url: https://github.com/mfcollins3/time/discussions
+    about: Get help with using Naked Time or its source code.
+  - name: Commercial licensing
+    url: https://michaelfcollins3.dev
+    about: Contact the copyright holder about licensing.
