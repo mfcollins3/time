@@ -14,6 +14,8 @@ function fakeAudio(play = vi.fn().mockResolvedValue(undefined)) {
   return { play, pause: vi.fn(), muted: false, currentTime: 0 };
 }
 
+let rerender: ReturnType<typeof render>["rerender"];
+
 function setup(overrides: Partial<Parameters<typeof PomodoroTimer>[0]> = {}) {
   const audio = fakeAudio();
   const props = {
@@ -25,7 +27,7 @@ function setup(overrides: Partial<Parameters<typeof PomodoroTimer>[0]> = {}) {
     createAudio: () => audio as unknown as HTMLAudioElement,
     ...overrides,
   };
-  render(<PomodoroTimer {...props} />);
+  ({ rerender } = render(<PomodoroTimer {...props} />));
   return { props, audio };
 }
 
@@ -179,6 +181,44 @@ describe("PomodoroTimer", () => {
     const saved = { version: 2, id: "xyz", startedAt: T0, total: TOTAL } as unknown as Saved;
     setup({ saved });
     expect(screen.getByRole("button", { name: "Start" })).toBeTruthy();
+  });
+
+  it("shows the requested length, even when it arrives after the first render", async () => {
+    const { props } = setup();
+    rerender(<PomodoroTimer {...props} durationSeconds={3000} />);
+    expect(screen.getByRole("timer").textContent).toBe("50:00");
+  });
+
+  it("keeps a running Pomodoro's length when the requested length changes", async () => {
+    const { props } = setup();
+    await start();
+    rerender(<PomodoroTimer {...props} durationSeconds={60} />);
+    await advance(60);
+    expect(screen.getByRole("timer").textContent).toBe("24:00");
+    expect(props.finish).not.toHaveBeenCalled();
+  });
+
+  it("keeps a resumed Pomodoro's length when the requested length differs", async () => {
+    const saved: Saved = { version: 1, id: "xyz", startedAt: T0 - 60_000, total: TOTAL };
+    setup({ saved, durationSeconds: 3000 });
+    expect(screen.getByRole("timer").textContent).toBe("24:00");
+  });
+
+  it("shrinks a time too long to fit inside the ring", () => {
+    const { props } = setup({ durationSeconds: 999 * 60 });
+    expect(screen.getByRole("timer").classList.contains("ring-time-long")).toBe(false);
+    rerender(<PomodoroTimer {...props} durationSeconds={1000 * 60} />);
+    expect(screen.getByRole("timer").classList.contains("ring-time-long")).toBe(true);
+  });
+
+  it("counts down the length the server returns", async () => {
+    setup({
+      durationSeconds: 3000,
+      begin: vi.fn().mockResolvedValue({ id: "abc", durationSeconds: 3000 }),
+    });
+    await start();
+    await advance(60);
+    expect(screen.getByRole("timer").textContent).toBe("49:00");
   });
 
   it("uses the duration override, when given, for the ring", async () => {

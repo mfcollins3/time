@@ -31,7 +31,12 @@ export function ProgressRing({ fraction, color, time, label }: Props) {
           strokeDashoffset={ringDashOffset(fraction, CIRCUMFERENCE)}
         />
       </svg>
-      <span className="ring-time" role="timer" aria-label={label}>
+      <span
+        // Times of 1000 minutes or more need a smaller font to fit.
+        className={time.length > 6 ? "ring-time ring-time-long" : "ring-time"}
+        role="timer"
+        aria-label={label}
+      >
         {time}
       </span>
     </div>

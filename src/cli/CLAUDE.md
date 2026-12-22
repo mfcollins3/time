@@ -119,6 +119,9 @@ or reorder an existing entry; append a new one and extend the migration tests.
   `2026-11-21T14:03:07.123Z`), so text comparison is chronological. Convert
   `jiff::Timestamp` values with the helpers in `src/db.rs`.
 * `end_time` is `NULL` for a Pomodoro that was cancelled or interrupted.
+* `planned_seconds` is the length the MCP timer was started with, which
+  `finish_pomodoro` enforces. It is `NULL` for Pomodoros that were added or
+  started by the CLI, and is not part of any output.
 * `public_id` is a UUIDv7 and is the ID shown to and entered by users.
 * Deleting is soft: `deleted_at` is set and every query that reads Pomodoros must
   filter on `deleted_at IS NULL`. Deleted rows keep their `public_id` until

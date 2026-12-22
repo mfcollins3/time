@@ -52,6 +52,10 @@ library, supports in-place updates and queries, and works on every target.
 * The row is inserted when the Pomodoro starts. `end_time` is set only when the
   countdown completes, so a Pomodoro cancelled with CTRL+C or killed has a NULL
   `end_time`.
+* `planned_seconds` is the length the MCP timer was started with, used to decide
+  whether it may be completed (see [Run Pomodoros from an AI assistant with a
+  timer MCP App](draft-pomodoro-timer-mcp-app.md)). It is NULL for Pomodoros
+  that were added or started by the CLI.
 * The schema is versioned with `PRAGMA user_version`; migrations are an
   append-only list applied in a transaction at startup. The database uses WAL
   mode and a busy timeout.

@@ -38,3 +38,16 @@ export function ringColor(fraction: number): RingColor {
 export function ringDashOffset(fraction: number, circumference: number): number {
   return circumference * (1 - fraction);
 }
+
+/** The Pomodoro length in a timer tool result, if it has a usable one. */
+export function durationFromResult(result: {
+  isError?: boolean;
+  structuredContent?: unknown;
+}): number | undefined {
+  if (result.isError) return undefined;
+  const data = result.structuredContent as { duration_seconds?: unknown } | undefined;
+  const seconds = data?.duration_seconds;
+  return typeof seconds === "number" && Number.isInteger(seconds) && seconds > 0
+    ? seconds
+    : undefined;
+}

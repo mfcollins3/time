@@ -3,6 +3,7 @@
 
 //! The MCP tools: one per action, with reads and writes in separate tools.
 
+use jiff::SignedDuration;
 use jiff::tz::TimeZone;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{CallToolResult, ContentBlock};
@@ -13,7 +14,10 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use super::{NakedTimeServer, app};
-use crate::commands::pomodoro::{Bound, Row, parse_instant_arg, parse_pomodoro_id, parse_time_arg};
+use crate::commands::pomodoro::{
+    Bound, DEFAULT_POMODORO_MINUTES, MAX_POMODORO_MINUTES, Row, parse_instant_arg,
+    parse_pomodoro_id, parse_time_arg,
+};
 use crate::db::{AddOutcome, FinishOutcome, ListQuery, PageCursor, Pomodoro, UpdateOutcome};
 use crate::i18n::fl;
 
@@ -72,10 +76,36 @@ pub struct FinishParams {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct TimerParams {
+    /// How long the Pomodoro lasts, in minutes, from 1 to 1440. Omit it to get the
+    /// default of 25 minutes, unless the user asks for a different length.
+    #[schemars(range(min = 1, max = 1440))]
+    duration_minutes: Option<u32>,
+}
+
+impl TimerParams {
+    /// The requested length, or the default, if it is in range.
+    fn length(&self) -> Result<SignedDuration, CallToolResult> {
+        let minutes = self
+            .duration_minutes
+            .map_or(DEFAULT_POMODORO_MINUTES, u64::from);
+        if !(1..=MAX_POMODORO_MINUTES).contains(&minutes) {
+            return Err(failure(fl!(
+                "error-mcp-duration",
+                max = MAX_POMODORO_MINUTES
+            )));
+        }
+        Ok(SignedDuration::from_secs(minutes as i64 * 60))
+    }
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct ShowTimerParams {
     /// Start the countdown right away instead of waiting for the user to click Start.
     /// Set it to true when the user asked to start a Pomodoro now.
     start: Option<bool>,
+    #[serde(flatten)]
+    timer: TimerParams,
 }
 
 /// The form shown to the user to confirm a deletion.
@@ -201,11 +231,12 @@ not before the end. To remove a Pomodoro use delete_pomodoro.",
     }
 
     #[tool(
-        description = "Show the Pomodoro timer, a 25 minute countdown. Use this when the user \
-wants to do a Pomodoro now. With `start` true the countdown starts by itself; otherwise the \
-user starts it by clicking Start. The timer records the Pomodoro when the countdown starts and \
-marks it complete when the time is up. Hosts that cannot show the timer only receive a text \
-description, and nothing is recorded.",
+        description = "Show the Pomodoro timer, a countdown. It runs for 25 minutes unless you \
+pass `duration_minutes`, which you should do only when the user asks for a different length. \
+Use this when the user wants to do a Pomodoro now. With `start` true the countdown starts by \
+itself; otherwise the user starts it by clicking Start. The timer records the Pomodoro when the \
+countdown starts and marks it complete when the time is up. Hosts that cannot show the timer \
+only receive a text description, and nothing is recorded.",
         annotations(
             title = "Show Pomodoro Timer",
             read_only_hint = false,
@@ -219,7 +250,7 @@ description, and nothing is recorded.",
         &self,
         Parameters(params): Parameters<ShowTimerParams>,
     ) -> Result<CallToolResult, McpError> {
-        Ok(Self::timer_result(params.start.unwrap_or(false)))
+        Ok(Self::timer_result(params).unwrap_or_else(|e| e))
     }
 
     #[tool(
@@ -236,14 +267,17 @@ add_pomodoro.",
         ),
         meta = app::app_only()
     )]
-    fn begin_pomodoro(&self) -> Result<CallToolResult, McpError> {
-        Ok(self.begin().unwrap_or_else(|e| e))
+    fn begin_pomodoro(
+        &self,
+        Parameters(params): Parameters<TimerParams>,
+    ) -> Result<CallToolResult, McpError> {
+        Ok(self.begin(params).unwrap_or_else(|e| e))
     }
 
     #[tool(
         description = "Used by the Pomodoro timer when the countdown ends: marks the \
 Pomodoro `id` as completed now. Fails if the Pomodoro is unknown, already finished, or has \
-not run for 25 minutes. Not for direct use; to correct a recorded Pomodoro use \
+not run for the length it began with. Not for direct use; to correct a recorded Pomodoro use \
 update_pomodoro.",
         annotations(
             title = "Finish Pomodoro",
@@ -458,15 +492,18 @@ impl NakedTimeServer {
         Ok(Self::deletion_result(&id, deleted, String::new()))
     }
 
-    fn timer_result(start: bool) -> CallToolResult {
+    fn timer_result(params: ShowTimerParams) -> Result<CallToolResult, CallToolResult> {
+        let length = params.timer.length()?;
+        let minutes = length.as_secs() / 60;
+        let start = params.start.unwrap_or(false);
         let text = if start {
-            fl!("mcp-timer-started")
+            fl!("mcp-timer-started", minutes = minutes)
         } else {
-            fl!("mcp-timer-shown")
+            fl!("mcp-timer-shown", minutes = minutes)
         };
         let mut result = CallToolResult::success(vec![ContentBlock::text(text)]);
         let mut content = json!({
-            "duration_seconds": app::duration().as_secs(),
+            "duration_seconds": length.as_secs(),
             "start": start,
         });
         if start {
@@ -474,16 +511,17 @@ impl NakedTimeServer {
             content["requested_at_ms"] = json!(jiff::Timestamp::now().as_millisecond());
         }
         result.structured_content = Some(content);
-        result
+        Ok(result)
     }
 
-    fn begin(&self) -> Result<CallToolResult, CallToolResult> {
+    fn begin(&self, params: TimerParams) -> Result<CallToolResult, CallToolResult> {
+        let length = params.length()?;
         let pomodoro = self
             .db()
-            .begin_pomodoro()
+            .begin_pomodoro(length)
             .map_err(|e| failure(e.to_string()))?;
         let mut row = row_json(&pomodoro);
-        row["duration_seconds"] = json!(app::duration().as_secs());
+        row["duration_seconds"] = json!(length.as_secs());
         Ok(CallToolResult::structured(row))
     }
 
@@ -491,7 +529,7 @@ impl NakedTimeServer {
         let id = parse_id(&params.id)?;
         let outcome = self
             .db()
-            .finish_pomodoro(&id, jiff::Timestamp::now(), app::minimum())
+            .finish_pomodoro(&id, jiff::Timestamp::now(), app::FINISH_SLACK)
             .map_err(|e| failure(e.to_string()))?;
         match outcome {
             FinishOutcome::Finished(pomodoro) => {
@@ -505,8 +543,8 @@ impl NakedTimeServer {
                 "error-mcp-already-finished",
                 value = id.to_string()
             ))),
-            FinishOutcome::TooEarly => {
-                let minutes = app::duration().as_secs() / 60;
+            FinishOutcome::TooEarly(length) => {
+                let minutes = length.as_secs() / 60;
                 Err(failure(fl!(
                     "error-mcp-finish-too-early",
                     minutes = minutes,
