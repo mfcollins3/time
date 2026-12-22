@@ -64,6 +64,10 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.ring-time-long {
+  font-size: 2.25rem;
+}
+
 .messages {
   min-height: 1.5rem;
   text-align: center;

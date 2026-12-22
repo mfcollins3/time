@@ -51,6 +51,8 @@ interface Props {
   onSave: (saved: Saved) => void;
   strings: Strings;
   createAudio: () => HTMLAudioElement;
+  /** The length of the next Pomodoro. */
+  durationSeconds?: number;
   /** For development only: shortens the Pomodoro. */
   durationOverride?: number;
   /** A request from the assistant to start; each new value is acted on once. */
@@ -69,6 +71,7 @@ export function PomodoroTimer({
   onSave,
   strings,
   createAudio,
+  durationSeconds = DEFAULT_SECONDS,
   durationOverride,
   startRequest,
   ref,
@@ -77,9 +80,8 @@ export function PomodoroTimer({
   const [phase, setPhase] = useState<Phase>(resume ? "running" : "idle");
   const [id, setId] = useState<string | null>(resume?.id ?? null);
   const [startedAt, setStartedAt] = useState<number>(resume?.startedAt ?? 0);
-  const [total, setTotal] = useState<number>(
-    durationOverride ?? resume?.total ?? DEFAULT_SECONDS,
-  );
+  // The length of the Pomodoro that is running or has just completed.
+  const [total, setTotal] = useState<number>(durationOverride ?? resume?.total ?? 0);
   const [now, setNow] = useState<number>(() => Date.now());
   const [error, setError] = useState<string | null>(null);
   const [recorded, setRecorded] = useState(false);
@@ -98,12 +100,14 @@ export function PomodoroTimer({
     return () => clearInterval(timer);
   }, [running]);
 
+  // Before a Pomodoro starts, show the length it will have.
+  const planned = durationOverride ?? durationSeconds;
   const remaining =
     phase === "completed"
       ? 0
       : phase === "running"
         ? remainingSeconds(startedAt, now, total)
-        : total;
+        : planned;
 
   const complete = useCallback(
     async (pomodoroId: string) => {
@@ -215,7 +219,10 @@ export function PomodoroTimer({
     void start({ gesture: false }).catch(() => {});
   });
 
-  const fraction = remainingFraction(remaining, total);
+  const fraction = remainingFraction(
+    remaining,
+    phase === "running" || phase === "completed" ? total : planned,
+  );
   const canStart = phase === "idle" || phase === "completed";
 
   return (

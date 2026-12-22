@@ -88,10 +88,18 @@ sequenceDiagram
   type `text/html;profile=mcp-app`. It is built from `src/cli/app` by `build.rs`
   into one HTML file (React, CSS, and the alarm as a data URL) and embedded with
   `include_str!`. Building the CLI now needs Node.js and pnpm.
-* The server enforces the length. `finish_pomodoro` only completes a Pomodoro
-  once 25 minutes minus a 5 second allowance for clock differences have passed
-  since the stored start time. A view that is buggy, or a caller that skips the
-  countdown, cannot record a 25 minute Pomodoro that did not happen.
+* The user can ask for a length. `show_pomodoro_timer` and `begin_pomodoro` take
+  an optional `duration_minutes` from 1 to 1440, defaulting to 25, as
+  `pomodoro start --duration` does. The view reads the length from the result of
+  `show_pomodoro_timer` and passes it to `begin_pomodoro`.
+* The server enforces the length. `begin_pomodoro` stores it in
+  `planned_seconds`, and `finish_pomodoro` only completes a Pomodoro once that
+  long, minus a 5 second allowance for clock differences, has passed since the
+  stored start time. A view that is buggy, or a caller that skips the countdown,
+  cannot record a Pomodoro that did not happen. A Pomodoro with no stored length
+  is held to 25 minutes. Having the view send the length to `finish_pomodoro`
+  was rejected because a caller could then claim any length, and keeping it in
+  server memory was rejected because it is lost when the server restarts.
 * The view counts down from a start time and the clock, not by counting ticks, so
   throttled timers only delay redraws. It saves `{id, startedAt, total}` as view
   state, so reopening the view resumes a running Pomodoro.
@@ -160,6 +168,6 @@ ext-apps `basic-host` sample host: start, color changes, completion, and alarm.
 
 ## More Information
 
-Revisit if cancelling a Pomodoro, a configurable length, or breaks are added.
+Revisit if cancelling a Pomodoro or breaks are added.
 The ext-apps specification is at
 <https://github.com/modelcontextprotocol/ext-apps>.

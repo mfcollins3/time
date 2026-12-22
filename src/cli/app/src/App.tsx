@@ -8,6 +8,7 @@ import alarmUrl from "../../assets/alarm.mp3?inline";
 import { startRequest, startTool } from "./assistant";
 import { EMPTY_SAVED, PomodoroTimer, type Saved, type TimerHandle } from "./PomodoroTimer";
 import { loadStrings } from "./strings";
+import { durationFromResult } from "./timer";
 
 /** A `?duration=SECONDS` override, honored only by the dev server. */
 function devDuration(): number | undefined {
@@ -22,22 +23,25 @@ export function App() {
 
   const [request, setRequest] = useState<number | undefined>();
   const timer = useRef<TimerHandle>(null);
+  // The length the assistant asked for, from the result that showed the timer.
+  const [duration, setDuration] = useState<number | undefined>();
 
   const { app, error } = useApp({
     appInfo: { name: "Naked Time Pomodoro Timer", version: "1.0.0" },
     capabilities: { tools: { listChanged: true } },
     onAppCreated: (created) => {
       // Registered before connecting, so that no notification is missed.
-      created.ontoolresult = (result) => {
+      created.addEventListener("toolresult", (result) => {
+        setDuration(durationFromResult(result));
         const stamp = startRequest(result, Date.now());
         if (stamp !== undefined) setRequest(stamp);
-      };
+      });
       // The SDK also offers this to WebMCP agents through document.modelContext.
       created.registerTool(
         "start_pomodoro",
         {
           title: "Start Pomodoro",
-          description: "Start the 25 minute countdown in this Pomodoro timer now.",
+          description: "Start the countdown in this Pomodoro timer now.",
           annotations: { readOnlyHint: false },
         },
         () => startTool(timer.current, strings),
@@ -54,7 +58,10 @@ export function App() {
   const [saved, setSaved] = useViewState<Saved>(app, EMPTY_SAVED);
 
   const begin = useCallback(async () => {
-    const result = await app!.callServerTool({ name: "begin_pomodoro", arguments: {} });
+    const result = await app!.callServerTool({
+      name: "begin_pomodoro",
+      arguments: duration === undefined ? {} : { duration_minutes: duration / 60 },
+    });
     const data = result.structuredContent as
       | { id?: string; duration_seconds?: number }
       | undefined;
@@ -62,7 +69,7 @@ export function App() {
       throw new Error("begin_pomodoro failed");
     }
     return { id: data.id, durationSeconds: data.duration_seconds };
-  }, [app]);
+  }, [app, duration]);
 
   const finish = useCallback(
     async (id: string) => {
@@ -96,6 +103,7 @@ export function App() {
         onSave={setSaved}
         strings={strings}
         createAudio={createAudio}
+        durationSeconds={duration}
         durationOverride={devDuration()}
       />
     </div>

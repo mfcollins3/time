@@ -144,12 +144,15 @@ with `naked-time pomodoro purge`.
 
 ## Run a Pomodoro in the assistant
 
-Ask the assistant to start a Pomodoro, for example "let's do a Pomodoro". If it
+Ask the assistant to start a Pomodoro, for example "let's do a Pomodoro". A
+Pomodoro lasts 25 minutes unless you ask for a different length, for example
+"let's do a 50 minute Pomodoro". You can choose any whole number of minutes from
+1 to 1440 (24 hours). If it
 supports [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview),
 it shows a timer in the conversation:
 
-* A circular progress bar counts down 25 minutes, with the time remaining in the
-  middle.
+* A circular progress bar counts down the Pomodoro, with the time remaining in
+  the middle.
 * The ring is green for most of the Pomodoro, turns yellow when 20% of the time
   is left, and turns red when 5% or less is left.
 * If you asked to start a Pomodoro, the assistant can start the countdown for
@@ -160,7 +163,7 @@ it shows a timer in the conversation:
   alarm can play.
 * When the time is up, the Pomodoro is recorded as completed and the same alarm
   sound plays as in the command line program. Click **Start another** to do
-  another one.
+  another one of the same length.
 
 If your assistant does not support MCP Apps, it cannot show the timer. Use
 `naked-time pomodoro start` instead.
@@ -180,5 +183,5 @@ If your assistant does not support MCP Apps, it cannot show the timer. Use
   sound. If the alarm cannot play, the timer says so and still records your
   Pomodoro.
 * **A Pomodoro has to last.** Naked Time only records a Pomodoro as completed
-  once about 25 minutes have passed since the countdown started, so you cannot finish
-  one early by asking the assistant to.
+  once about its full length has passed since the countdown started, so you cannot
+  finish one early by asking the assistant to.

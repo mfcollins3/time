@@ -8,6 +8,7 @@ import {
   remainingSeconds,
   ringColor,
   ringDashOffset,
+  durationFromResult,
 } from "./timer";
 
 describe("remainingSeconds", () => {
@@ -77,5 +78,21 @@ describe("ringDashOffset", () => {
     expect(ringDashOffset(1, 100)).toBe(0);
     expect(ringDashOffset(0.25, 100)).toBe(75);
     expect(ringDashOffset(0, 100)).toBe(100);
+  });
+});
+
+describe("durationFromResult", () => {
+  it("reads the length from a timer tool result", () => {
+    expect(durationFromResult({ structuredContent: { duration_seconds: 3000 } })).toBe(3000);
+  });
+
+  it("ignores errors and results without a positive whole length", () => {
+    expect(
+      durationFromResult({ isError: true, structuredContent: { duration_seconds: 3000 } }),
+    ).toBeUndefined();
+    expect(durationFromResult({})).toBeUndefined();
+    for (const duration_seconds of [0, -60, 1.5, "60", null]) {
+      expect(durationFromResult({ structuredContent: { duration_seconds } })).toBeUndefined();
+    }
   });
 });

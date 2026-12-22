@@ -24,12 +24,13 @@ use rmcp::{ErrorData as McpError, ServerHandler, tool_handler};
 
 use crate::db::Database;
 
-const INSTRUCTIONS: &str = "Naked Time records Pomodoros: 25-minute focus sessions. \
+const INSTRUCTIONS: &str = "Naked Time records Pomodoros: timed focus sessions, 25 minutes by default. \
 Use list_pomodoros to browse them (newest first, paged with a cursor), get_pomodoro to \
 read one, add_pomodoro to record a finished one, update_pomodoro to change its times, and \
 delete_pomodoro to remove one. To start a Pomodoro now, call show_pomodoro_timer with \
 `start` set to true: the countdown starts by itself and the Pomodoro is recorded. Leave \
-`start` out only when the user wants to see the timer without starting it. Times are \
+`start` out only when the user wants to see the timer without starting it. Pass it \
+duration_minutes only when the user asks for a length other than 25 minutes. Times are \
 returned as UTC ISO-8601 timestamps.";
 
 /// The MCP server. It is cheap to clone: every clone shares one database

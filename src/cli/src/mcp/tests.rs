@@ -465,6 +465,103 @@ async fn finishing_reports_unknown_and_malformed_ids() {
 }
 
 #[tokio::test]
+async fn the_timer_defaults_to_25_minutes_without_arguments() {
+    let h = harness(None).await;
+    for tool in ["show_pomodoro_timer", "begin_pomodoro"] {
+        let result = h
+            .client
+            .call_tool(CallToolRequestParams::new(tool))
+            .await
+            .unwrap();
+        assert_eq!(
+            result.structured_content.unwrap()["duration_seconds"],
+            1500,
+            "{tool}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn the_timer_tools_take_a_length_in_minutes() {
+    let h = harness(None).await;
+    for tool in ["show_pomodoro_timer", "begin_pomodoro"] {
+        for (minutes, seconds) in [(1, 60), (50, 3000), (1440, 86400)] {
+            let result = h.ok(tool, json!({ "duration_minutes": minutes })).await;
+            assert_eq!(result["duration_seconds"], seconds, "{tool} {minutes}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_length_out_of_range_is_an_error_and_records_nothing() {
+    let h = harness(None).await;
+    for tool in ["show_pomodoro_timer", "begin_pomodoro"] {
+        for minutes in [0, 1441] {
+            let error = h.err(tool, json!({ "duration_minutes": minutes })).await;
+            assert!(error.contains("1440"), "{error}");
+        }
+    }
+    let page = h.ok("list_pomodoros", json!({})).await;
+    assert!(page["pomodoros"].as_array().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn the_timer_tools_declare_an_optional_length() {
+    let h = harness(None).await;
+    let tools = h.client.list_all_tools().await.unwrap();
+    for name in ["show_pomodoro_timer", "begin_pomodoro"] {
+        let tool = tools.iter().find(|t| t.name == name).unwrap();
+        let schema = serde_json::to_value(&tool.input_schema).unwrap();
+        let property = &schema["properties"]["duration_minutes"];
+        assert_eq!(property["minimum"], 1, "{name} {schema}");
+        assert_eq!(property["maximum"], 1440, "{name} {schema}");
+        assert!(schema["required"].is_null(), "{name} {schema}");
+    }
+}
+
+#[tokio::test]
+async fn showing_the_timer_says_how_long_it_runs() {
+    let h = harness(None).await;
+    for (minutes, words) in [(1, "1 minute is"), (50, "50 minutes are")] {
+        let result = h
+            .call(
+                "show_pomodoro_timer",
+                json!({ "duration_minutes": minutes }),
+            )
+            .await;
+        let text = serde_json::to_value(&result.content[0]).unwrap();
+        let text = text["text"].as_str().unwrap();
+        assert!(text.contains(words), "{text}");
+    }
+}
+
+#[tokio::test]
+async fn a_pomodoro_is_held_to_the_length_it_began_with() {
+    let h = harness(None).await;
+    for (minutes, elapsed, finishes) in [(10, 10, true), (50, 25, false), (1, 0, false)] {
+        let begun = h
+            .ok("begin_pomodoro", json!({ "duration_minutes": minutes }))
+            .await;
+        let id = begun["id"].as_str().unwrap();
+        let started = Timestamp::now() - SignedDuration::from_secs(elapsed * 60);
+        h.db().backdate_start(&id.parse().unwrap(), started);
+
+        if finishes {
+            let finished = h.ok("finish_pomodoro", json!({ "id": id })).await;
+            assert_eq!(finished["status"], "completed");
+        } else {
+            let error = h.err("finish_pomodoro", json!({ "id": id })).await;
+            let words = if minutes == 1 {
+                "been 1 minute since".to_string()
+            } else {
+                format!("been {minutes} minutes since")
+            };
+            assert!(error.contains(&words), "{error}");
+        }
+    }
+}
+
+#[tokio::test]
 async fn server_info_names_the_product() {
     let h = harness(None).await;
     let info = h.client.peer_info().expect("initialized");
@@ -907,4 +1004,16 @@ mod http {
         let config = http_config("0.0.0.0:8080".parse::<SocketAddr>().unwrap());
         assert!(config.allowed_hosts.is_empty());
     }
+}
+
+#[tokio::test]
+async fn a_request_to_start_can_carry_a_length() {
+    let h = harness(None).await;
+    let args = json!({ "start": true, "duration_minutes": 50 });
+    let result = h.call("show_pomodoro_timer", args).await;
+    let text = serde_json::to_string(&result.content).unwrap();
+    assert!(text.contains("50"), "{text}");
+    let shown = result.structured_content.unwrap();
+    assert_eq!(shown["start"], true);
+    assert_eq!(shown["duration_seconds"], 3000);
 }

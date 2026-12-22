@@ -9,7 +9,6 @@ use rmcp::ErrorData as McpError;
 use rmcp::model::{ListResourcesResult, Meta, ReadResourceResult, Resource, ResourceContents};
 use serde_json::{Value, json};
 
-use crate::commands::pomodoro::POMODORO_SECONDS;
 use crate::i18n::fl;
 
 /// The URI of the timer view, which the timer tools name in `_meta.ui`.
@@ -21,7 +20,7 @@ pub const MCP_APP_MIME_TYPE: &str = "text/html;profile=mcp-app";
 /// How much earlier than a full Pomodoro the view may finish it. The view and
 /// the server keep time separately, so a little slack avoids rejecting a
 /// Pomodoro that really ran its whole length.
-const FINISH_SLACK: SignedDuration = SignedDuration::from_secs(5);
+pub const FINISH_SLACK: SignedDuration = SignedDuration::from_secs(5);
 
 /// The page built from `app/`, with a placeholder for the localized strings.
 const TIMER_HTML: &str = include_str!(concat!(env!("OUT_DIR"), "/app/index.html"));
@@ -29,16 +28,6 @@ const TIMER_HTML: &str = include_str!(concat!(env!("OUT_DIR"), "/app/index.html"
 /// The element in [`TIMER_HTML`] that the localized strings replace.
 const STRINGS_PLACEHOLDER: &str =
     r#"<script id="naked-time-strings" type="application/json">{}</script>"#;
-
-/// The length of a Pomodoro, which the view counts down.
-pub fn duration() -> SignedDuration {
-    SignedDuration::from_secs(POMODORO_SECONDS as i64)
-}
-
-/// The shortest time that must pass before a Pomodoro can be finished.
-pub fn minimum() -> SignedDuration {
-    duration() - FINISH_SLACK
-}
 
 /// `_meta` for a tool that is part of the timer. `visibility` lists who may
 /// call it: `"model"`, `"app"`, or both.
@@ -146,8 +135,7 @@ mod tests {
 
     #[test]
     fn a_pomodoro_may_finish_five_seconds_early() {
-        assert_eq!(duration(), SignedDuration::from_secs(1500));
-        assert_eq!(minimum(), SignedDuration::from_secs(1495));
+        assert_eq!(FINISH_SLACK, SignedDuration::from_secs(5));
     }
 
     #[test]
