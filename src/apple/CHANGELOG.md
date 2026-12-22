@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.0](https://github.com/mfcollins3/time/compare/ios/v0.1.0...ios/v0.2.0) (2026-12-22)
+
+
+### Features
+
+* **ios:** add Siri tool intents and Pomodoro history search ([6d93de5](https://github.com/mfcollins3/time/commit/6d93de5c3a57cdc46f5a35a33b00d3116a6f3340))
+* **ios:** start Pomodoros with Siri and Shortcuts ([fa3abb6](https://github.com/mfcollins3/time/commit/fa3abb6df899f4c2966f5903e384b5abab2ff6b2))
+
 ## 0.1.0 (2026-12-06)
 
 
