@@ -83,7 +83,7 @@ let project = Project(
                         // Crashlytics needs dSYMs to symbolicate crashes, including
                         // crashes in debug builds.
                         "DEBUG_INFORMATION_FORMAT": "dwarf-with-dsym",
-                        "MARKETING_VERSION": "0.1.0", // x-release-please-version
+                        "MARKETING_VERSION": "0.2.0", // x-release-please-version
                         // Firebase and GoogleUtilities rely on Objective-C categories
                         // (e.g. `NSData+GULGzip`), which are stripped without -ObjC.
                         "OTHER_LDFLAGS": ["$(inherited)", "-ObjC"]
@@ -128,7 +128,7 @@ let project = Project(
                     .currentProjectVersion(buildNumber)
                     .merging([
                         "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
-                        "MARKETING_VERSION": "0.1.0", // x-release-please-version
+                        "MARKETING_VERSION": "0.2.0", // x-release-please-version
                     ]) { _, new in new },
                 configurations: [
                     .debug(name: .debug),
@@ -169,7 +169,7 @@ let project = Project(
                     .appleGenericVersioningSystem()
                     .currentProjectVersion(buildNumber)
                     .merging([
-                        "MARKETING_VERSION": "0.1.0", // x-release-please-version
+                        "MARKETING_VERSION": "0.2.0", // x-release-please-version
                     ]) { _, new in new },
                 configurations: [
                     .debug(name: .debug),
